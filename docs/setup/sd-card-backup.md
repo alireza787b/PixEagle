@@ -76,3 +76,42 @@ the image, select the destination card, and verify the destination before
 writing. The workflow does not claim that a cloned board is safe for flight;
 repeat the board-specific service, network, camera, Pixhawk and command-blocked
 acceptance checks.
+
+## Standalone desktop cloner
+
+An auxiliary graphical cloner lives in `tools/sd_cloner/`. It is a separate
+portable tool, not a PixEagle runtime dependency, PX4 command path, or source of
+public SD images. It uses the same checksum, system-disk refusal, identity
+recheck, exact-confirmation and read-back rules as the Linux CLI. It does not
+include PiShrink compression; use the Linux CLI above when a shrunken image is
+required.
+
+From a checkout with Tkinter installed, start it with:
+
+```bash
+python3 -m tools.sd_cloner
+```
+
+GitHub Actions builds native bundles from the source tree: a Linux `tar.gz`
+with an ELF launcher, a Windows `zip` containing an admin-prompt `exe`, and
+macOS `.app` zips for Intel and Apple Silicon. Builds run on the `sd-cloner-v*`
+tag namespace only. The release assets use the `pixeagle-sd-cloner-` prefix and
+include a combined `pixeagle-sd-cloner-<tag>-SHA256SUMS.txt`; ordinary `v*`
+PixEagle releases do not receive these assets. Pull requests and manual runs
+produce CI artifacts without publishing a release.
+
+The app starts in read-only inventory mode. Image verification requires the
+`.sha256` sidecar and checks decompression. Backups and restores require a
+removable, unmounted, non-system card, an exact typed confirmation string, and a
+fresh device identity check. Writes are followed by hash comparison of bytes
+read from the card. Every operation is appended to
+`~/.pixeagle-sd-cloner/audit.log` with owner-only permissions. Unmount or eject
+mounted partitions before starting; the app will not unmount them for you.
+
+CI proves only that each bundle builds and passes focused software checks. It
+does not prove a real card write, bootability, target-OS compatibility, hardware
+qualification, or that a cloned board is safe for flight. Windows binaries are
+unsigned and may trigger SmartScreen. macOS binaries are unsigned and Gatekeeper
+handling remains an operator responsibility. Never attach a captured image,
+`MANIFEST.json`, credential file, or private snapshot to a release; the release
+helper fails the build if those files appear in the package tree.

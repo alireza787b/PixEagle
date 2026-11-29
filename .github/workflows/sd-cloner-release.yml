@@ -1,0 +1,220 @@
+name: SD Cloner Release
+
+on:
+  push:
+    tags:
+      - 'sd-cloner-v*'
+  pull_request:
+    paths:
+      - '.github/workflows/sd-cloner-release.yml'
+      - 'tools/sd_cloner/**'
+      - 'tests/unit/tools/test_sd_cloner.py'
+      - 'docs/setup/sd-card-backup.md'
+      - 'docs/README.md'
+      - 'README.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sd-cloner-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  APP_NAME: pixeagle-sd-cloner
+  PYINSTALLER_VERSION: '6.22.3'
+
+jobs:
+  verify:
+    name: Focused cloner checks
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+
+      - name: Install focused test tools
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pytest pytest-asyncio
+
+      - name: Run focused cloner tests
+        env:
+          PYTHONPATH: .
+        run: |
+          python -m pytest --noconftest tests/unit/tools/test_sd_cloner.py tests/unit/tools/test_sd_card.py -ra --tb=short --strict-config
+
+      - name: Compile cloner modules
+        run: |
+          python -m compileall -q tools/sd_cloner
+
+  build:
+    name: Build ${{ matrix.os }}-${{ matrix.arch }}
+    needs: verify
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-22.04
+            os: linux
+            arch: x64
+          - runner: windows-2022
+            os: windows
+            arch: x64
+          - runner: macos-15-intel
+            os: macos
+            arch: x64
+          - runner: macos-15
+            os: macos
+            arch: arm64
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+
+      - name: Install Linux Tk runtime
+        if: matrix.os == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y tk python3-tk
+
+      - name: Install packaging tools
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "pyinstaller==${{ env.PYINSTALLER_VERSION }}"
+
+      - name: Build PyInstaller bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          extra=""
+          if [ "${{ matrix.os }}" = "windows" ]; then
+            extra="--uac-admin"
+          fi
+          python -m PyInstaller \
+            --noconfirm --clean --windowed --onedir \
+            --name "$APP_NAME" --paths . \
+            $extra tools/sd_cloner/__main__.py
+
+      - name: Audit build tree
+        shell: bash
+        run: |
+          python tools/sd_cloner/release.py audit dist
+
+      - name: Package Linux binary
+        if: matrix.os == 'linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME:-dev}"
+          tag="${tag//[^A-Za-z0-9._-]/-}"
+          mkdir -p release
+          tar -C dist -czf "release/${APP_NAME}-${tag}-linux-x64.tar.gz" "$APP_NAME"
+
+      - name: Package Windows binary
+        if: matrix.os == 'windows'
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          if (-not $tag) { $tag = "dev" }
+          $tag = $tag -replace '[^A-Za-z0-9._-]', '-'
+          New-Item -ItemType Directory -Force release | Out-Null
+          Compress-Archive -Path "dist\$env:APP_NAME\*" -DestinationPath "release\$env:APP_NAME-$tag-windows-x64.zip" -Force
+
+      - name: Package macOS app bundle
+        if: matrix.os == 'macos'
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME:-dev}"
+          tag="${tag//[^A-Za-z0-9._-]/-}"
+          mkdir -p release
+          ditto -c -k --sequesterRsrc --keepParent \
+            "dist/${APP_NAME}.app" \
+            "release/${APP_NAME}-${tag}-macos-${{ matrix.arch }}.zip"
+
+      - name: Write platform checksums
+        shell: bash
+        run: |
+          python tools/sd_cloner/release.py checksums release "SHA256SUMS-${{ matrix.os }}-${{ matrix.arch }}.txt"
+
+      - name: Audit release tree
+        shell: bash
+        run: |
+          python tools/sd_cloner/release.py audit release
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: sd-cloner-${{ matrix.os }}-${{ matrix.arch }}
+          path: release/*
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Publish auxiliary release assets
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref_name, 'sd-cloner-v')
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Combine checksums
+        run: |
+          python tools/sd_cloner/release.py combine release-assets "pixeagle-sd-cloner-${GITHUB_REF_NAME}-SHA256SUMS.txt"
+          rm -f release-assets/SHA256SUMS-*.txt
+
+      - name: Audit final assets
+        run: |
+          python tools/sd_cloner/release.py audit release-assets
+
+      - name: Create or update GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          notes="$(mktemp)"
+          printf '%s\n' \
+            'Auxiliary Raspberry Pi SD-card cloner utility. This is not PixEagle core software,' \
+            'does not publish PX4 commands, and is not flight-qualified.' \
+            '' \
+            'Verify the SHA-256 checksum before use. Images contain private credentials and keys;' \
+            'never attach a captured SD image to a release.' \
+            '' \
+            'Windows builds are unsigned and may trigger SmartScreen. macOS builds are unsigned; Gatekeeper' \
+            'instructions remain an operator responsibility. No hardware write test is claimed by CI.' > "$notes"
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" release-assets/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" release-assets/* \
+              --verify-tag \
+              --title "SD Cloner $GITHUB_REF_NAME" \
+              --notes-file "$notes"
+          fi
