@@ -112,3 +112,20 @@ def test_uniform_target_is_rejected_at_initialization():
 
     with pytest.raises(ValueError, match="enough trackable points"):
         core.initialize(np.zeros((240, 320), dtype=np.uint8), INITIAL_BBOX)
+
+
+def test_transform_bbox_accounts_for_rotation():
+    matrix = np.array(
+        [
+            [0.0, -1.0, 250.0],
+            [1.0, 0.0, -30.0],
+        ]
+    )
+
+    rotated_bbox = SparseFlowCore._transform_bbox(
+        INITIAL_BBOX,
+        matrix,
+        scale=1.0,
+    )
+
+    assert rotated_bbox == (110, 70, 60, 80)
