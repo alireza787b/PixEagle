@@ -133,8 +133,14 @@ replay and the beginner lab remain separate command-preview workflows.
 | Install, update, or troubleshoot | [Installation](docs/INSTALLATION.md), [Dashboard updates](docs/setup/dashboard-updates.md), [Setup Profiles](docs/setup/setup-profiles.md), [Troubleshooting](docs/TROUBLESHOOTING.md) |
 | Configure cameras, streaming, and AI | [Video System](docs/video/README.md), [Tracker System](docs/trackers/README.md), [Model Catalog](docs/MODEL_CATALOG.md), [AI Accelerators](docs/AI_ACCELERATOR_SUPPORT.md) |
 | Connect PX4 or develop followers | [Drone Interface](docs/drone-interface/README.md), [Follower System](docs/followers/README.md), [Safety](docs/followers/06-safety/README.md), [Command Preview](docs/drone-interface/06-development/follower-command-preview.md) |
-| Deploy or secure a system | [Service Management](docs/SERVICE_MANAGEMENT.md), [Production Remote Runbook](docs/setup/production-remote-reverse-proxy.md), [Binary Download Policy](docs/setup/binary-download-policy.md), [Pi SD backup](docs/setup/sd-card-backup.md) |
+| Deploy or secure a system | [Service Management](docs/SERVICE_MANAGEMENT.md), [Production Remote Runbook](docs/setup/production-remote-reverse-proxy.md), [Binary Download Policy](docs/setup/binary-download-policy.md), [Pi SD backup and desktop cloner](docs/setup/sd-card-backup.md) |
 | Extend PixEagle | [Full Documentation](docs/README.md), [Core App and API](docs/core-app/README.md), [Configuration](docs/CONFIGURATION.md), [Architecture](docs/architecture/pixeagle-modernization-blueprint.md), [Agent Guide](AGENTS.md) |
+
+The standalone Raspberry Pi SD cloner is an auxiliary desktop tool, not required
+by PixEagle core and not part of any PX4 control path. Portable Linux, macOS and
+Windows builds are published under separate `sd-cloner-v*` releases with
+checksums; see the [Pi SD backup guide](docs/setup/sd-card-backup.md#standalone-desktop-cloner)
+for the safety boundary.
 
 See [Known Issues](docs/KNOWN_ISSUES.md) and the
 [Changelog](CHANGELOG.md) before a new integration or deployment.
