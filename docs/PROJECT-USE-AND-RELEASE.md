@@ -1,6 +1,6 @@
 # Project use and release boundaries
 
-Updated 2026-11-24.
+Updated 2026-11-29.
 
 ## PixEagle public project
 
@@ -57,6 +57,28 @@ Before pushing, review `git diff --cached --name-only`. Use
 `git ls-files -- <path>` to see whether the file is already tracked.
 Previously committed files remain in Git history even after an ignore rule
 is added. Review and redact evidence separately before publishing it in docs.
+
+### Sole-maintainer sign-off for routine changes
+
+When the repository owner is also the PR author, they may sign off on routine
+changes without a formal GitHub approval, provided the repository's GitHub
+rules permit the merge. Examples include typo fixes, non-operational docs, and
+test-only changes that do not weaken validation. GitHub does not allow authors
+to approve their own PRs; a sign-off comment is not a GitHub review approval.
+
+1. Review the final PR diff and wait for the applicable checks to pass on its
+   latest commit.
+2. Comment on the PR from the owner account with the commit SHA, why the change
+   is routine, and a link to the passing checks. Renew the sign-off if the
+   revision changes.
+3. Merge through GitHub as permitted by the repository rules. If publishing a
+   release, tag the tested commit on `main` and verify the published artifacts.
+
+This path does not apply to changes that affect aircraft control or safety
+safeguards, privileged destructive operations (including raw-disk restore),
+security controls, or the review and release safeguards themselves. If there is
+doubt, use independent review. Do not use admin bypass to substitute for
+independent review or skip required checks.
 
 ### Maintainer review of safety changes
 
