@@ -79,18 +79,28 @@ acceptance checks.
 
 ## Standalone desktop cloner
 
-An auxiliary graphical cloner lives in `tools/sd_cloner/`. It is a separate
-portable tool, not a PixEagle runtime dependency, PX4 command path, or source of
-public SD images. It uses the same checksum, system-disk refusal, identity
-recheck, exact-confirmation and read-back rules as the Linux CLI. It does not
-include PiShrink compression; use the Linux CLI above when a shrunken image is
-required.
+The auxiliary graphical cloner lives in `tools/sd_clone/` and launches through
+`tools/pixeagle_sd_clone.py`. It is a separate portable tool, not a PixEagle
+runtime dependency, PX4 command path, or source of public SD images. It provides
+the Create Image, Prepare Image, and Write Image workflow with progress, speed,
+elapsed time, and estimated remaining time. The Ubuntu build uses UDisks2 to
+unmount and open the selected card. Windows and macOS builds reuse the
+cross-platform inventory and safety checks in `tools/sd_cloner/`; Windows
+includes single-disk PowerShell results and USB-attached card readers.
 
 From a checkout with Tkinter installed, start it with:
 
 ```bash
-python3 -m tools.sd_cloner
+PYTHONPATH=. python3 tools/pixeagle_sd_clone.py
 ```
+
+On Linux the Prepare Image tab can fit Raspberry Pi images to smaller cards with
+the pinned PiShrink script, or compress them to `.img.xz`. Windows and macOS
+support compression only. The app checks image size before writing, requires an
+explicit confirmation before erasing a spare card, rechecks card identity, and
+verifies written bytes by reading them back. Raw images and `.sha256` sidecars
+are retained. The app remembers recent paths in
+`~/.config/pixeagle-sd-clone/recent.json`.
 
 GitHub Actions builds native bundles from the source tree: a Linux `tar.gz`
 with an ELF launcher, a Windows `zip` containing an admin-prompt `exe`, and
@@ -99,16 +109,6 @@ tag namespace only. The release assets use the `pixeagle-sd-cloner-` prefix and
 include a combined `pixeagle-sd-cloner-<tag>-SHA256SUMS.txt`; ordinary `v*`
 PixEagle releases do not receive these assets. Pull requests and manual runs
 produce CI artifacts without publishing a release.
-
-The app starts in read-only inventory mode. On Windows, single-disk PowerShell
-results and USB-attached card readers are included in inventory; connect the
-reader and refresh before selecting a destination. Image verification requires
-the `.sha256` sidecar and checks decompression. Backups and restores require a
-removable, unmounted, non-system card, an exact typed confirmation string, and a
-fresh device identity check. Writes are followed by hash comparison of bytes
-read from the card. Every operation is appended to
-`~/.pixeagle-sd-cloner/audit.log` with owner-only permissions. Unmount or eject
-mounted partitions before starting; the app will not unmount them for you.
 
 CI proves only that each bundle builds and passes focused software checks. It
 does not prove a real card write, bootability, target-OS compatibility, hardware
