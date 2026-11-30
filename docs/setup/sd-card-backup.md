@@ -100,8 +100,10 @@ include a combined `pixeagle-sd-cloner-<tag>-SHA256SUMS.txt`; ordinary `v*`
 PixEagle releases do not receive these assets. Pull requests and manual runs
 produce CI artifacts without publishing a release.
 
-The app starts in read-only inventory mode. Image verification requires the
-`.sha256` sidecar and checks decompression. Backups and restores require a
+The app starts in read-only inventory mode. On Windows, single-disk PowerShell
+results and USB-attached card readers are included in inventory; connect the
+reader and refresh before selecting a destination. Image verification requires
+the `.sha256` sidecar and checks decompression. Backups and restores require a
 removable, unmounted, non-system card, an exact typed confirmation string, and a
 fresh device identity check. Writes are followed by hash comparison of bytes
 read from the card. Every operation is appended to
