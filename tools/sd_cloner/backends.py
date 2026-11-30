@@ -373,10 +373,15 @@ class WindowsBackend(Backend):
     def parse_json(payload: str | list | dict) -> list[Device]:
         data = json.loads(payload) if isinstance(payload, str) else payload
         if isinstance(data, dict):
-            data = data.get("disks") or data.get("Disks") or []
+            wrapped = data.get("disks") or data.get("Disks")
+            data = wrapped if wrapped is not None else [data]
+        if isinstance(data, dict):
+            data = [data]
         devices: list[Device] = []
-        for item in data:
-            number = item.get("id") or item.get("Id") or item.get("id")
+        for item in data or []:
+            if not isinstance(item, dict):
+                continue
+            number = item.get("id") or item.get("Id")
             if number is None:
                 number = item.get("Number")
                 if number is not None:
@@ -391,7 +396,7 @@ class WindowsBackend(Backend):
             media = str(item.get("media") or item.get("MediaType") or "")
             operational = str(item.get("operational") or item.get("OperationalStatus") or "")
             serial = str(item.get("serial") or item.get("SerialNumber") or "")
-            removable = "REMOVABLE" in media.upper() or bus.upper() == "SD"
+            removable = "REMOVABLE" in media.upper() or bus.upper() in ("SD", "USB")
             mounts = tuple(str(value) for value in (item.get("mounts") or []) if value)
             identity = "|".join(str(value) for value in (number, size, serial, name, media))
             details = (

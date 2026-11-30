@@ -173,6 +173,18 @@ def test_windows_inventory_parses_removable_and_system_disks():
         core.safe_device(parsed["PhysicalDrive0"], writing=True)
 
 
+def test_windows_single_disk_json_and_usb_reader_are_parsed():
+    payload = {
+        "id": "PhysicalDrive1", "name": "USB SD Reader", "size": 32 * 1024**3,
+        "system": False, "readonly": False, "bus": "USB",
+        "media": "Unspecified", "serial": "serial", "mounts": [],
+    }
+    parsed = backends.WindowsBackend.parse_json(payload)
+    assert len(parsed) == 1
+    assert core.safe_device(parsed[0], writing=True)
+    assert backends.WindowsBackend.parse_json({"disks": payload})[0].id == "PhysicalDrive1"
+
+
 def test_generic_storage_separation_refuses_image_on_card():
     backend = backends.WindowsBackend()
     with pytest.raises(ValueError, match="on the selected card"):
