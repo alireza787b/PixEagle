@@ -1369,6 +1369,9 @@ class AppController:
         if getattr(self, "_following_stopping", False):
             return {"prepared": False, "reason": "following_stop_pending"}
         if not getattr(self, "following_active", False):
+            if ((getattr(self, "_last_following_handoff", None) or {}).get("result") == "failed"
+                    and bool(getattr(self, "_following_teardown_context", None))):
+                return {"prepared": False, "reason": "following_hold_unconfirmed"}
             return {
                 "prepared": True,
                 "command_hold_applied": False,
@@ -4006,6 +4009,13 @@ class AppController:
                 result["errors"].append("A previous follow teardown is still unresolved.")
                 result["precondition"] = {"code": "following_stop_pending"}
                 return result
+            if ((getattr(self, "_last_following_handoff", None) or {}).get("result") == "failed"
+                    and bool(getattr(self, "_following_teardown_context", None))):
+                result["errors"].append(
+                    "The previous follow Hold is unconfirmed. Stop again to confirm, or restart PixEagle, before following."
+                )
+                result["precondition"] = {"code": "following_hold_unconfirmed"}
+                return result
             if guidance_context_error is not None:
                 return self._guidance_start_context_failure(guidance_context_error)
             if native_start_guard is not None:
@@ -4522,11 +4532,15 @@ class AppController:
                     and getattr(self, "_following_session_id", None) in (None, session)):
                 success, detail = self._following_teardown_confirmation(result, preview, airframe_binding)
                 supervisor.record_handoff_result(success=success, detail=detail)
+            # Completion invariant: the stopping latch always releases once the
+            # teardown task completes. A failed/uncertain Hold stays visible via
+            # last_handoff.result and the retained teardown identity, but it must
+            # never pin _following_stopping (which also gates a backend restart).
+            self._following_stopping = False
             if (not result.get("errors") and not self.following_active
                     and getattr(self, "offboard_commander", None) is None
                     and getattr(self, "setpoint_sender", None) is None
                     and not getattr(self, "_following_offboard_cleanup_required", False)):
-                self._following_stopping = False
                 self._following_teardown_context = None
             return result
         except BaseException as exc:
@@ -4536,6 +4550,7 @@ class AppController:
                 ("follow_session_id", "aircraft_uid", "reason_code", "result", "execution_mode")
             }
             self.following_active = False
+            self._following_stopping = False
             if isinstance(exc, asyncio.CancelledError):
                 raise
             return {"steps": [], "errors": [f"Follow teardown interrupted: {type(exc).__name__}"]}

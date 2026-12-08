@@ -123,6 +123,10 @@ def following_snapshot(owner, principal, *, client_control_contract_version: int
         reasons.append("external_camera_unavailable")
     if status["following_active"]:
         reasons.append("following_already_active")
+    if (not status["following_active"]
+            and (getattr(owner.app_controller, "_last_following_handoff", None) or {}).get("result") == "failed"
+            and bool(getattr(owner.app_controller, "_following_teardown_context", None))):
+        reasons.append("following_hold_unconfirmed")
     camera_runtime = getattr(owner.app_controller, "camera_runtime", None)
     if camera_runtime is not None and camera_runtime.motion_active:
         reasons.append("camera_control_active")

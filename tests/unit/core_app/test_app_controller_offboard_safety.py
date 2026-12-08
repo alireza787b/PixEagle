@@ -2125,11 +2125,11 @@ async def test_follow_stop_reopens_target_selection_only_after_clean_teardown(ex
     failed = stop_fails and execution_mode == "PX4"
     assert bool(result["errors"]) == failed
     assert not ctrl.following_active
-    assert ctrl._following_stopping == failed
+    assert ctrl._following_stopping is False
     selection = await ctrl.start_tracking({"x": 40, "y": 20, "width": 40, "height": 20})
     if failed:
         assert not selection["started"]
-        assert selection["reason"] == "following_stop_pending"
+        assert selection["reason"] == "following_hold_unconfirmed"
         ctrl.tracker.start_tracking.assert_not_called()
         return
     assert selection["started"] and selection["retargeted"]
@@ -2151,8 +2151,9 @@ async def test_live_publication_owner_keeps_target_selection_blocked_after_stop_
     result = await ctrl._disconnect_px4_internal()
     assert result["errors"]
     assert ctrl.offboard_commander is commander
-    assert ctrl._following_stopping
+    assert not ctrl._following_stopping
     assert ctrl._last_following_handoff["result"] == "failed"
+    assert ctrl._following_teardown_context
     assert not ctrl._prepare_following_target_transition("operator_target_retarget")["prepared"]
 
 
@@ -2173,7 +2174,7 @@ async def test_failed_offboard_stop_can_be_explicitly_retried_without_reopening_
 
     first = await ctrl._disconnect_px4_internal(reason_code="operator_stop")
     assert first["errors"]
-    assert ctrl._following_stopping
+    assert not ctrl._following_stopping
     assert ctrl._following_offboard_cleanup_required
     assert not ctrl._prepare_following_target_transition("operator_target_retarget")["prepared"]
 
