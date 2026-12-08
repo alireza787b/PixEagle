@@ -95,7 +95,8 @@ class FixedWingVectorGuidance:
 
     def __init__(self, *, enable_altitude_control: bool, geometry_policy: BearingGeometryPolicy,
                  policy: FixedWingGuidancePolicy | None = None, unrestricted_capability: bool = False,
-                 vertical_limits_enabled: bool = True, path_speed_basis: str = "horizontal"):
+                 vertical_limits_enabled: bool = True, vertical_gain: float = 1.0,
+                 path_speed_basis: str = "horizontal"):
         if type(enable_altitude_control) is not bool:
             raise ValueError("altitude_control_invalid")
         if not isinstance(geometry_policy, BearingGeometryPolicy):
@@ -113,6 +114,10 @@ class FixedWingVectorGuidance:
         if path_speed_basis not in {"horizontal", "magnitude"}:
             raise ValueError("fixed_wing_path_speed_basis_invalid")
         self.path_speed_basis = path_speed_basis
+        if (not isinstance(vertical_gain, (int, float)) or isinstance(vertical_gain, bool)
+                or not math.isfinite(float(vertical_gain)) or vertical_gain <= 0.0):
+            raise ValueError("fixed_wing_vertical_gain_invalid")
+        self.vertical_gain = float(vertical_gain)
         self.policy_reason = ("unrestricted_speed_not_supported"
                               if self.policy != self.requested_policy else None)
         self._unrestricted_verified = unrestricted_capability
@@ -261,6 +266,7 @@ class FixedWingVectorGuidance:
                 # Neither substitutes EAS for measured navigation velocity.
                 height_rate = (-state.velocity_ned_m_s.magnitude * ray.z if self.path_speed_basis == "magnitude"
                                else -state.velocity_ned_m_s.horizontal_magnitude * ray.z / horizontal)
+                height_rate *= self.vertical_gain
             if self.vertical_limits_enabled:
                 height_rate = min(envelope.climb_rate_m_s, max(-envelope.sink_rate_m_s, height_rate))
             height_rate, altitude_reason = self.guard_altitude(height_rate, state, altitude_limits)
