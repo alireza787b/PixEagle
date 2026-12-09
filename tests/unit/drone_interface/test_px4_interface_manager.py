@@ -55,6 +55,7 @@ def mock_mavsdk_system():
     mock_system.telemetry = MagicMock()
     mock_system.telemetry.set_rate_position = AsyncMock()
     mock_system.telemetry.set_rate_velocity_ned = AsyncMock()
+    mock_system.telemetry.set_rate_attitude_euler = AsyncMock()
     return mock_system
 
 
