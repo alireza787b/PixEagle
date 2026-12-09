@@ -179,6 +179,24 @@ def prepare(
         copied[relative] = _digest(target)
 
     config = yaml.safe_load((directory / "configs/config_default.yaml").read_text(encoding="utf-8"))
+    if os.environ.get("PIXEAGLE_SIM_EXPERIMENTAL") == "1":
+        # Reproduce the operator's real experimental flight profile inside the
+        # isolated simulator (behavior sections only; video/auth/ports remain
+        # simulator-owned). Public defaults are never changed.
+        private_path = Path(os.environ.get(
+            "PIXEAGLE_SIM_EXPERIMENTAL_CONFIG",
+            str(Path.home() / ".config/pixeagle/private-experimental.yaml"),
+        ))
+        if private_path.exists():
+            private_cfg = yaml.safe_load(private_path.read_text(encoding="utf-8")) or {}
+            for section in (
+                "Safety", "Follower", "TargetContinuity", "FixedWingGuidance", "Estimator",
+                "Tracking", "GM_VELOCITY_VECTOR", "GM_VELOCITY_CHASE", "MC_VELOCITY_CHASE",
+                "MC_VELOCITY_POSITION", "MC_VELOCITY_DISTANCE", "MC_VELOCITY_GROUND",
+                "MC_ATTITUDE_RATE", "FW_ATTITUDE_RATE", "FW_NAVIGATION_CHASE", "GimbalTracker",
+            ):
+                if isinstance(private_cfg.get(section), dict):
+                    config.setdefault(section, {}).update(private_cfg[section])
     if gazebo_camera is not None:
         config['VideoSource'].update(VIDEO_SOURCE_TYPE='GAZEBO_CAMERA', GAZEBO_CAMERA=dict(gazebo_camera),
             USE_GSTREAMER=False, PIPELINE_MODE='REALTIME', FRAME_FLIP_MODE='none')
