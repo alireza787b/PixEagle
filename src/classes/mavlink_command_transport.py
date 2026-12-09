@@ -211,7 +211,17 @@ class MavlinkCommandTransport:
             if not self._acquire_dispatched:
                 self.last_handoff = outcome | {"reason": "mavlink_acquire_not_dispatched", "authority_released": True}
                 return dict(self.last_handoff)
-            observation = self._observation(for_stop=True)
+            try:
+                observation = self._observation(for_stop=True)
+            except DispatchRefused:
+                # The sender is already quiesced above via abort(). A stale or
+                # unavailable observation must not latch ownership: release the
+                # local owner and record the PX4 authority as unverified instead
+                # of leaving a permanently stuck Stop/Start.
+                self.last_handoff = outcome | {
+                    "reason": "observed_authority_unavailable_sender_quiesced",
+                }
+                return dict(self.last_handoff)
             if observation.flight_mode != PX4_OFFBOARD_MODE or observation.armed is False:
                 self.last_handoff = outcome | {"reason": "observed_authority_already_released", "authority_released": True}
                 return dict(self.last_handoff)
@@ -220,7 +230,13 @@ class MavlinkCommandTransport:
                 self.last_handoff = outcome | {"reason": "phase_changed_sender_quiesced"}
                 return dict(self.last_handoff)
             if observation.armed is not True or observation.state.phase is AirframePhase.UNKNOWN:
-                raise ValueError("mavlink_handoff_authority_unavailable")
+                # Authority is genuinely unverifiable (armed/phase unknown). The
+                # local sender is already quiesced; release ownership and record
+                # the authority as unverified instead of latching the session.
+                self.last_handoff = outcome | {
+                    "reason": "observed_authority_unavailable_sender_quiesced",
+                }
+                return dict(self.last_handoff)
             requested_at = self.clock()
             await self._send(hold_mode_packet(system_id=observation.system_id, component_id=observation.component_id))
             while True:

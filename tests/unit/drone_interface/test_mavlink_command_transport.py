@@ -145,9 +145,11 @@ async def test_uncertain_or_replaced_authority_sends_no_cleanup_mode_request(cha
         bench.armed = None
     else:
         bench.fresh = False
-    with pytest.raises((DispatchRefused, ValueError)):
-        await bench.transport.stop("cleanup")
-    assert len(bench.mode_packets()) == 1
+    result = await bench.transport.stop("cleanup")
+    assert not result["executed"]
+    assert result["authority_released"] is False
+    assert result["local_sender_quiesced"] is True
+    assert len(bench.mode_packets()) == 1  # never send a cleanup mode request
 
 
 @pytest.mark.asyncio
