@@ -21,5 +21,5 @@ fi
 # Best-effort: stray host-side gRPC servers from a prior run (only when no
 # PixEagle backend container is currently using them).
 if ! docker ps --format '{{.Names}}' 2>/dev/null | grep -q "${MATCH}-backend"; then
-    pkill -f "mavsdk_server" 2>/dev/null && echo "Stopped stray mavsdk_server." || true
+    pkill -x mavsdk_server_bin 2>/dev/null && echo "Stopped stray mavsdk_server_bin." || true
 fi
