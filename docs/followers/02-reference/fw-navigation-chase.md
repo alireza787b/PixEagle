@@ -5,7 +5,7 @@ native PX4 **course, equivalent-airspeed reference and vertical-path intent**.
 PX4 handles coordinated turns, energy management and attitude control.
 
 **Status:** experimental implementation with `live_qualified_phases: [fixed_wing]`.
-The [standard VTOL application checkpoint](../../reporting/agent-ops/codex-modernization/checkpoints/2026-11-13-vtol-training-app.md)
+The standard VTOL application checkpoint
 records normal Start, speed adjustment and Stop with an actual Gazebo-rendered
 camera and qualified simulated source-clock association. This is bounded
 source/runtime evidence, not physical-camera timing, sensorless hardware or

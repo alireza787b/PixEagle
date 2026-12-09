@@ -181,7 +181,7 @@ BGR) are preserved by updates; use Settings > Config Sync to adopt `auto`
 explicitly. Do not reset the entire configuration to change this field. No
 OpenCV rebuild is needed when GStreamer capture is already working.
 
-See the [benchmark assessment](../../reporting/agent-ops/codex-modernization/checkpoints/2026-09-17-csi-bgr-benchmark-assessment.md)
+See the benchmark assessment
 for memory results, failed modes, and the next validation steps.
 
 ## Sensor ID

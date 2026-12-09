@@ -41,7 +41,7 @@ evidence status, and interactive replay links, see the
 | [gm_velocity_chase](gm-velocity-chase.md) | `gm_velocity_chase` | Gimbal-based | Velocity chase control |
 | [gm_velocity_vector](gm-velocity-vector.md) | `gm_velocity_vector` | Vector pursuit | Direct gimbal angles |
 
-The [standard VTOL application checkpoint](../../reporting/agent-ops/codex-modernization/checkpoints/2026-11-13-vtol-training-app.md)
+The standard VTOL application checkpoint
 records actual rendered-camera MC/FW Start, speed, Stop and transition-release
 checks. Physical-camera timing and sensorless hardware remain unqualified.
 The current image workflow selects the MC or FW profile while inactive and

@@ -228,8 +228,8 @@ claim that every follower, aircraft, sensor or new revision is fully qualified.
 
 Other followers retain their individual [SIH qualification inventory](follower-sih-validation-matrix.md).
 The menu does not convert component results into operator or field acceptance.
-The quadplane [acceptance checkpoint](../../reporting/agent-ops/codex-modernization/checkpoints/2026-11-14-quadplane-acceptance-tailsitter.md)
-and [current recap](../../reporting/agent-ops/codex-modernization/checkpoints/2026-11-15-training-workflow-recap.md)
+The quadplane acceptance checkpoint
+and current recap
 identify source versions and raw evidence directories.
 
 ![Measured PX4 trajectory and independent camera geometry checks](../../assets/training/gimbal-guidance-proof.png)
@@ -247,4 +247,4 @@ tracking without fresh input uses the existing bounded recovery; independent
 gimbal observations can continue when their own measurements remain valid.
 A stale displayed frame cannot authorize a new selection. Aircraft-state loss,
 pilot takeover and Stop keep precedence. See the
-[startup recovery checkpoint](../../reporting/agent-ops/codex-modernization/checkpoints/2026-11-15-native-fw-startup-recovery.md).
+startup recovery checkpoint.

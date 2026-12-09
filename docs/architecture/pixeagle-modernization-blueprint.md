@@ -2,7 +2,7 @@
 
 This blueprint summarizes the approved modernization direction. The full source
 plan is preserved at
-`docs/reporting/agent-ops/codex-modernization/audits/2026-04-29-proposed-improvement-plan.md`.
+`docs/KNOWN_ISSUES.md`.
 
 ## Architecture Principles
 

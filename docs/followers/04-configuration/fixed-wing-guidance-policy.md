@@ -14,7 +14,7 @@ also tests removal of pitch/sink soft limits; this is not yet an advertised
 application capability and does not change existing saved policy semantics.
 
 Current consolidation policy ends following on transition and requires a new
-Start afterward. The [standard VTOL application checkpoint](../../reporting/agent-ops/codex-modernization/checkpoints/2026-11-13-vtol-training-app.md) records bounded Gazebo
+Start afterward. The standard VTOL application checkpoint records bounded Gazebo
 MC/FW Start, speed, Stop and transition release. Physical-camera timing and
 sensorless hardware remain separate gates. Phase-retaining cycles below are
 historical evidence, not the current operator contract; see the
@@ -247,7 +247,7 @@ PX4 owns the finite transition and altitude response during release.
 
 ## Current qualification boundary
 
-The [consolidation checkpoint](../../reporting/agent-ops/codex-modernization/checkpoints/2026-11-09-follower-consolidation.md)
+The consolidation checkpoint
 is authoritative for current source, software gates and S7 admission. The figures
 below retain earlier component evidence. In particular, the November 7 phase-
 retaining cycles are historical and do not qualify the current end-on-transition

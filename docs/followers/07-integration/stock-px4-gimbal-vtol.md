@@ -186,7 +186,7 @@ guidance off, circuit breaker on and the shared 5–100 m relative-altitude enve
 The existing 2 m warning buffer requires Start at or above 7 m. Supported public
 speed controls remain inside saved limits. Legacy installations retain their
 saved values until Config Sync preview/apply accepts the migration. Private test
-overlays do not change those defaults. See the [release-candidate checkpoint](../../reporting/agent-ops/codex-modernization/checkpoints/2026-11-17-stock-factory-release-candidate.md)
+overlays do not change those defaults. See the release-candidate checkpoint
 for current source, test scope and remaining hardware work.
 
 ## Operator sequence after stock qualification

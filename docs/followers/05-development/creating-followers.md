@@ -42,7 +42,7 @@ The AppController flight owner owns admission, continuity, final authorization,
 publication and teardown. Do not add strategy-local loss timers, Hold/RTL
 requests or reconnect action replay. Native phase declarations do not grant
 admission: actual phase, ownership, source/timing readiness and the applicable
-qualification remain required. The [standard VTOL application checkpoint](../../reporting/agent-ops/codex-modernization/checkpoints/2026-11-13-vtol-training-app.md)
+qualification remain required. The standard VTOL application checkpoint
 records bounded rendered-camera MC/FW Start, speed, Stop and transition-release
 evidence; physical-camera timing and sensorless hardware remain unqualified.
 
@@ -99,7 +99,7 @@ exact revisions/configuration, publication traces and handoff reasons.
 Add one concise reference page linked from the
 [visual guide](../02-reference/follower-visual-guide.md). Show the declared input,
 command meaning and evidence status; reuse the existing read-only visualizer.
-See the [consolidation checkpoint](../../reporting/agent-ops/codex-modernization/checkpoints/2026-11-09-follower-consolidation.md)
+See the consolidation checkpoint
 for currently completed boundaries and remaining qualification.
 
 ## Image and attitude association
