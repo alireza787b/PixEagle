@@ -263,7 +263,7 @@ def prepare(
     if continuity_mode == "bounded_decay":
         config["TargetContinuity"].update(
             MAX_COAST_TIME_S=10.0, MAX_COAST_DISTANCE_M=18.0,
-            MAX_RETARGET_TIME_S=12.0, AUTHORITY_RESTORE_TIME_S=0.5,
+            MAX_RETARGET_TIME_S=10.0, AUTHORITY_RESTORE_TIME_S=0.5,
         )
     config["FOLLOWER_CIRCUIT_BREAKER"] = True
     config["PX4"].update(
