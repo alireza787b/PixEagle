@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## Version 7.6.2 (2026-12-09) - Follow convergence and governance consolidation
+
+- Gimbal velocity-vector follower: add altitude-control-gated final-approach
+  capture (freeze horizontal pursuit and yaw beyond `CAPTURE_DEPRESSION_DEG`)
+  and `VERTICAL_GAIN` adaptive vertical closure. Fixes the vertical-mount gimbal
+  "barely descends / orbits the target" behavior in both MC and FW paths.
+- Following teardown: release the Stop latch whenever the teardown task
+  completes so a failed/unconfirmed Hold no longer deadlocks Start, target
+  re-selection, or a guarded restart. Surface `following_hold_unconfirmed` as an
+  explicit recoverable reason.
+- Governance: remove the inherited AI agent journal/checkpoint paper-trail into
+  a single source of truth, rewrite `AGENTS.md`, and add `docs/CLEANUP.md`.
+
 ## Version 7.6.1 (2026-11-24) - Recording availability patch
 
 - Fix the Recordings page showing `Failed to load recordings: HTTP 503` with

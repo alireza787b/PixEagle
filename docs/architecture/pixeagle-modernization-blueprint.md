@@ -1,8 +1,8 @@
 # PixEagle Modernization Blueprint
 
-This blueprint summarizes the approved modernization direction. The full source
-plan is preserved at
-`docs/KNOWN_ISSUES.md`.
+This blueprint documents the current PixEagle architecture direction and the
+validation ladder for flight-adjacent changes. It is the single architecture
+reference; live issues are tracked in `docs/KNOWN_ISSUES.md`.
 
 ## Architecture Principles
 
@@ -78,6 +78,6 @@ Phase 0 establishes governance and guardrails:
 
 ## Phase Checkpoint Rule
 
-At the end of each phase or major slice, update docs/README.md and docs/KNOWN_ISSUES.md after architecture changes.
-checkpoint report, and issue register. Reconcile the completed work against the
-approved plan before starting the next slice.
+At the end of each phase or major change, update `docs/README.md`,
+`docs/KNOWN_ISSUES.md`, and this blueprint so they stay the single source of
+truth. Reconcile completed work against the plan before starting the next slice.
