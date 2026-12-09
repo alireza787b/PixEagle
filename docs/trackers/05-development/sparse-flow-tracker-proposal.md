@@ -206,5 +206,5 @@ validate parity with the demonstrated system.
 - [Tracker testing](testing-trackers.md)
 - [Tracker best practices](best-practices.md)
 - [Smart tracker](../02-reference/smart-tracker.md)
-- PXE-0131 in the modernization issue register covers cadence-independent aerial
+- PXE-0131 in docs/KNOWN_ISSUES.md covers cadence-independent aerial
   lifecycle and recovery acceptance shared by all trackers.

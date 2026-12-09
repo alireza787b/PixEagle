@@ -73,11 +73,11 @@ Phase 0 establishes governance and guardrails:
 - current API route inventory is frozen before migration
 - schema drift is enforced
 - dashboard test/build is enforced in CI
-- modernization journal/checkpoint/report folders exist
+- removed journals are preserved in git history (docs/CLEANUP.md)
 - root `AGENTS.md` defines agent safety and validation expectations
 
 ## Phase Checkpoint Rule
 
-At the end of each phase or major slice, update the modernization journal,
+At the end of each phase or major slice, update docs/README.md and docs/KNOWN_ISSUES.md after architecture changes.
 checkpoint report, and issue register. Reconcile the completed work against the
 approved plan before starting the next slice.
