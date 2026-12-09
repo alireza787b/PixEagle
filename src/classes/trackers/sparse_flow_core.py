@@ -888,16 +888,27 @@ class SparseFlowCore:
     @staticmethod
     def _transform_bbox(bbox: BBox, matrix: np.ndarray, scale: float) -> BBox:
         x, y, width, height = bbox
+
         center = np.asarray((x + width / 2.0, y + height / 2.0, 1.0))
         transformed_center = matrix @ center
-        next_width = max(2, int(round(width * scale)))
-        next_height = max(2, int(round(height * scale)))
-        return (
-            int(round(float(transformed_center[0]) - next_width / 2.0)),
-            int(round(float(transformed_center[1]) - next_height / 2.0)),
-            next_width,
-            next_height,
+
+        angle = np.arctan2(matrix[1, 0], matrix[0, 0])
+        cos_angle = abs(float(np.cos(angle)))
+        sin_angle = abs(float(np.sin(angle)))
+
+        next_width = max(
+            2,
+            int(round(scale * (cos_angle * width + sin_angle * height))),
         )
+        next_height = max(
+            2,
+            int(round(scale * (sin_angle * width + cos_angle * height))),
+        )
+
+        next_x = int(round(float(transformed_center[0]) - next_width / 2.0))
+        next_y = int(round(float(transformed_center[1]) - next_height / 2.0))
+
+        return next_x, next_y, next_width, next_height
 
     def _weighted_confidence(
         self,
