@@ -229,6 +229,7 @@ def prepare(
     if gazebo_gimbal is not None:
         config['GimbalTracker'].update(ENABLED=True,
             CONTROL_ENABLED=gazebo_gimbal.get('control_contract') == 'rendered_scene_v1',
+            HOME_AFTER_TRANSITION=True,
             PROVIDER='topotek_sip_udp', MOUNT_TYPE=mount_type, GAZEBO_INPUT=dict(gazebo_gimbal))
     if fixed_camera_calibration is not None:
         from classes.fixed_camera_calibration import FixedCameraCalibration
@@ -261,8 +262,8 @@ def prepare(
         config["TargetContinuity"].pop("FollowerOverrides", None)
     if continuity_mode == "bounded_decay":
         config["TargetContinuity"].update(
-            MAX_COAST_TIME_S=8.0, MAX_COAST_DISTANCE_M=4.0,
-            MAX_RETARGET_TIME_S=8.0, AUTHORITY_RESTORE_TIME_S=0.5,
+            MAX_COAST_TIME_S=10.0, MAX_COAST_DISTANCE_M=18.0,
+            MAX_RETARGET_TIME_S=12.0, AUTHORITY_RESTORE_TIME_S=0.5,
         )
     config["FOLLOWER_CIRCUIT_BREAKER"] = True
     config["PX4"].update(
