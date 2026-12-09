@@ -158,7 +158,7 @@ hash, subscription/status output and flushed ULog. An inactive-owner native-only
 comparison validates capture and plant behavior, not active external publication.
 Observed native source rates differ by topic; interval zero does not make a
 slow status source publish at control-loop rate. The current S7 runs and retained
-failures are summarized in the [consolidation checkpoint](../../reporting/agent-ops/codex-modernization/checkpoints/2026-11-09-follower-consolidation.md#s7-protocol-3-observed-renewal-and-tailsitter-baseline).
+failures are summarized in the consolidation checkpoint.
 
 Native component scenarios support `target_loss` stimuli using the existing
 fault shape: `{kind: target_loss, at_s: 4, duration_s: 2}`. Target truth continues

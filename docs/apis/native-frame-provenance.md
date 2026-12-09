@@ -197,5 +197,5 @@ private source/config snapshot with the bundled recorded video and viewer
 authentication. Its `run` action executes actual `src/main.py`, preserving the
 normal capture/tracker/OSD/API paths while keeping PX4 and sidecars unavailable.
 Preparation and execution are separate; see the
-[prepared replay checkpoint](../reporting/agent-ops/codex-modernization/checkpoints/2026-09-21-qgc-native-video.md#prepared-real-core-replay)
+prepared replay checkpoint
 for commands, isolation, credentials and validation limits.

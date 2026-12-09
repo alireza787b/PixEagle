@@ -39,7 +39,7 @@ actual phase against this list in addition to aircraft/input readiness. The
 catalog's aggregate `live_eligible` means at least one phase is admitted, not
 that every declared phase is. VTOL admission additionally requires qualified
 transition release, the native ownership contract and current source readiness;
-the [standard VTOL application checkpoint](../../reporting/agent-ops/codex-modernization/checkpoints/2026-11-13-vtol-training-app.md) records the bounded Gazebo case.
+the standard VTOL application checkpoint records the bounded Gazebo case.
 
 Developer-owned command schemas upgrading from 2.4 must supply this declaration
 explicitly; there is no permissive fallback. This migration does not rewrite

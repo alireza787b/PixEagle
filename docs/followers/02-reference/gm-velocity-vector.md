@@ -97,7 +97,7 @@ Unknown `GimbalTracker.MOUNT_TYPE` values reject initialization. The shared
 geometry contract supports the qualified Horizontal and base-pitched-up 90°
 Vertical presets; expert provider mapping belongs in the same camera settings
 group. Image rotation and non-gimbal camera orientation remain separate. See the
-[mounting audit](../../reporting/agent-ops/codex-modernization/checkpoints/2026-09-19-gimbal-mounting-audit.md).
+mounting audit.
 
 ```yaml
 Follower:

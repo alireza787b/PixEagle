@@ -37,7 +37,7 @@ The follower validates the raw body ray before calculating pursuit. A malformed
 or rearward ray invalidates guidance rather than producing neutral steering
 while forward motion continues. Installation corrections belong in the camera
 configuration, not duplicated follower inversion settings. See the
-[mounting audit](../../reporting/agent-ops/codex-modernization/checkpoints/2026-09-19-gimbal-mounting-audit.md).
+mounting audit.
 
 After physical-ray validation, the existing aircraft attitude owner supplies a
 fresh physical quaternion and heading. The canonical full-attitude-to-NED then

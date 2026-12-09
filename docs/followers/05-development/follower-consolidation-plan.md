@@ -3,7 +3,7 @@
 Date: 2026-11-09; updated 2026-11-17. S0–S3 and the S4–S6 MC/native-FW
 component/software checkpoints are complete. Stock application ownership and
 transition termination now have retained SIH evidence; optical,
-installation and release qualification remain separate. Follow the [checkpoint](../../reporting/agent-ops/codex-modernization/checkpoints/2026-11-09-follower-consolidation.md)
+installation and release qualification remain separate. Follow the checkpoint
 for actual verification; later slices and qualification remain pending.
 
 Current operator/application results are maintained in the
@@ -13,7 +13,7 @@ They do not close the separate release and hardware gates in this plan.
 This is the single plan for consolidating follower definitions, configuration,
 clients and MC/FW/VTOL composition. It extends the
 [modernization blueprint](../../architecture/pixeagle-modernization-blueprint.md)
-and [native airframe checkpoint](../../reporting/agent-ops/codex-modernization/checkpoints/2026-11-06-gimbal-vector-airframes.md).
+and native airframe checkpoint.
 It does not change running software, grant aircraft authority or qualify a mode.
 
 ## Stock-firmware direction — 2026-11-16

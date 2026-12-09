@@ -591,7 +591,7 @@ and physical aircraft behavior are not yet qualified. Validate both follower
 laws in command preview before any aircraft test. No automatic mount detection
 or arbitrary-angle operator UI is added.
 
-The [mounting audit and standalone bench procedure](../../reporting/agent-ops/codex-modernization/checkpoints/2026-09-19-gimbal-mounting-audit.md)
+The mounting audit and standalone bench procedure
 lists exact parameters, current gaps, manufacturer-document limits and the
 measurements needed to define the vertical preset. The vertical camera
 installation remains unqualified until that procedure is completed.

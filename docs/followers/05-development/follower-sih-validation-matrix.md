@@ -4,7 +4,7 @@ Reviewed 2026-11-15. Rendered application/operator scope is summarized in the
 [training workflow matrix](ubuntu-training-platform.md#what-is-actually-qualified);
 it does not promote the component cases below to full hardware qualification.
  The [raw-backed evidence selector](../02-reference/follower-visual-guide.md)
-retains the MC image cases; the [consolidation checkpoint](../../reporting/agent-ops/codex-modernization/checkpoints/2026-11-09-follower-consolidation.md)
+retains the MC image cases; the consolidation checkpoint
 records renewed S5/S6 image/gimbal/native-FW evidence pending S10's unified selector.
 This page records behavior and broader gates.
 Historical results retain their capture revisions; they are not release acceptance for subsequent changes.
@@ -60,9 +60,9 @@ The two distinct revised loss fixtures start the target 3 m above the aircraft;
 both pass that same gate without changing gains, limits or loss timing. This
 does not establish repeatability of the original weak-excitation fixture.
 
-The [standard VTOL application checkpoint](../../reporting/agent-ops/codex-modernization/checkpoints/2026-11-13-vtol-training-app.md) records actual MC/FW
+The standard VTOL application checkpoint records actual MC/FW
 Start, speed and confirmed Stop with the normal rendered camera. The
-[readiness repair](../../reporting/agent-ops/codex-modernization/checkpoints/2026-11-14-follow-start-readiness.md)
+readiness repair
 retains the later operator failure evidence and offline fixes; it is not renewed
 flight-response acceptance.
 
@@ -75,7 +75,7 @@ flight-response acceptance.
 - Position and centering profiles are not required to intercept targets; pursuit
   needs independently measured closure/path response appropriate to its purpose.
 - New transition behavior is **end following and require a new Start**. The
-  [standard VTOL application checkpoint](../../reporting/agent-ops/codex-modernization/checkpoints/2026-11-13-vtol-training-app.md) records this behavior for its
+  standard VTOL application checkpoint records this behavior for its
   exact standard-VTOL rendered-camera stack. Other sources/airframes and the
   complete fault matrix remain gated; historical automatic-resume passes cannot
   satisfy this contract.
@@ -85,5 +85,5 @@ flight-response acceptance.
   pose, hide stale intervals or relax a failed gate merely to obtain a pass.
 
 See the [SIH runner guide](sih-follower-qualification.md),
-[native airframe checkpoint](../../reporting/agent-ops/codex-modernization/checkpoints/2026-11-06-gimbal-vector-airframes.md)
-and [current consolidation checkpoint](../../reporting/agent-ops/codex-modernization/checkpoints/2026-11-09-follower-consolidation.md).
+native airframe checkpoint
+and current consolidation checkpoint.

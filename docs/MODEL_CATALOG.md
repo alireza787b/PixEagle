@@ -75,7 +75,7 @@ feature. The gate is benchmark-first: an unsupported architecture must beat a
 supported YOLO baseline on representative aerial video and target hardware
 before its integration complexity is accepted. The implementation gate is
 tracked as PXE-0123 in the
-[modernization issue register](reporting/agent-ops/codex-modernization/issue-register.md).
+modernization issue register.
 
 ## Quick Recommendations
 

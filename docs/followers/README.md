@@ -7,7 +7,7 @@ Profiles have distinct multicopter, fixed-wing and external/gimbal input
 contracts. See the [qualification inventory](05-development/follower-sih-validation-matrix.md)
 for actual response evidence and live availability; implementation is not flight qualification.
 
-The [standard VTOL application checkpoint](../reporting/agent-ops/codex-modernization/checkpoints/2026-11-13-vtol-training-app.md)
+The standard VTOL application checkpoint
 records bounded MC/FW Start, speed, Stop and transition-release evidence with an
 actual Gazebo-rendered camera. It does not qualify physical-camera timing or
 sensorless hardware. The current image workflow selects MC Chase or FW Navigation

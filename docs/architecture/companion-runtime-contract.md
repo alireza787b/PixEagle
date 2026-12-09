@@ -102,7 +102,7 @@ Each deployment and accepted SITL/field evidence bundle must record:
 
 The latest upstream commit is not automatically the validated deployment
 version. Version selection and upgrades require compatibility review and staged
-validation. Historical audit pins belong in modernization audit/checkpoint
+validation. Historical audit pins are in git history (docs/CLEANUP.md).
 reports, not as unqualified permanent defaults in active operator docs.
 
 Reviewed capability references for this contract:

@@ -147,4 +147,4 @@ cleanup, pending-Start cancellation and an armed/takeoff/follow/land cycle. Its
 logs are identified in the paired slice-4a checkpoint. This is simulation
 evidence; it does not imply HIL, physical camera acceptance or field-flight
 safety. Current FW/VTOL development and its remaining gates are recorded in the
-[airframe checkpoint](../reporting/agent-ops/codex-modernization/checkpoints/2026-11-06-gimbal-vector-airframes.md).
+airframe checkpoint.
