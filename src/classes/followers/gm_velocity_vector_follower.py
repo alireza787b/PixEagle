@@ -227,6 +227,14 @@ class GMVelocityVectorFollower(BaseFollower):
         self.filtered_body_ray = None
         self._guidance_state_identity = None
 
+        # === Adaptive vertical closure and final-approach capture ===
+        # Defaults are conservative and remain bounded downstream by the safety
+        # vertical limit, so the public profile stays limited while an
+        # altitude-control-enabled profile gains meaningful descent authority.
+        self.vertical_gain = self.config.get('VERTICAL_GAIN', 2.0)
+        self.capture_depression_deg = self.config.get('CAPTURE_DEPRESSION_DEG', 70.0)
+        self._capture_active = False
+
         # === Altitude Safety (limits from SafetyManager; per-follower flag via is_altitude_safety_enabled()) ===
         self.min_altitude_safety = self.altitude_limits.min_altitude
         self.max_altitude_safety = self.altitude_limits.max_altitude
@@ -283,7 +291,7 @@ class GMVelocityVectorFollower(BaseFollower):
             controls=AirframeSessionControls.from_multicopter_control(identity, self._requested_speed_control()),
             supported_phases=frozenset({AirframePhase.MULTICOPTER, AirframePhase.FIXED_WING}),
             geometry_policy=self.guidance_policy.geometry, altitude_control=self.enable_altitude_control,
-            altitude_limits=self.altitude_limits, **policy,
+            altitude_limits=self.altitude_limits, fixed_wing_vertical_gain=self.vertical_gain, **policy,
         )
         self._airframe_session = session
         self._airframe_session_bound = False
@@ -412,11 +420,36 @@ class GMVelocityVectorFollower(BaseFollower):
         elif decision.state == GuidanceState.YAW_FIRST:
             unit_vector = Vector3D()
 
+        # Depression of the target below the aircraft heading plane: positive
+        # means the target is below and therefore requires descent. This is the
+        # only angle-derived height-error signal this follower can observe.
+        horizontal_norm = math.hypot(unit_vector.x, unit_vector.y)
+        if horizontal_norm > 1e-9:
+            depression_deg = math.degrees(math.atan2(unit_vector.z, horizontal_norm))
+        else:
+            depression_deg = 90.0 if unit_vector.z > 0.0 else -90.0
+
+        # Final-approach capture: once the target is mostly below (or already
+        # classified as a vertical path), stop horizontal pursuit so the
+        # coordinated-turn law cannot orbit the target. Descent continues on
+        # the vertical axis and is still bounded by the safety vertical limit.
+        self._capture_active = self.enable_altitude_control and (
+            decision.state is GuidanceState.VERTICAL or abs(depression_deg) >= self.capture_depression_deg
+        )
+
         # Update velocity magnitude (linear ramp)
         self._update_velocity_magnitude(dt)
+        magnitude = self.current_velocity_magnitude
 
-        # Scale unit vector by current velocity magnitude
-        velocity_vector = unit_vector.scale(self.current_velocity_magnitude)
+        if self._capture_active:
+            velocity_vector = Vector3D(0.0, 0.0, math.copysign(magnitude, depression_deg))
+        else:
+            velocity_vector = unit_vector.scale(magnitude)
+            if self.enable_altitude_control:
+                # Adaptive vertical closure: a tunable gain replaces the passive
+                # LOS projection so the descent rate stays meaningful at shallow
+                # depression instead of vanishing; the safety limit still caps it.
+                velocity_vector.z *= self.vertical_gain
 
         # Log velocity calculation (DEBUG level - runs at 20Hz)
         logger.debug(f"Vector pursuit: "
@@ -485,7 +518,7 @@ class GMVelocityVectorFollower(BaseFollower):
             # Turn toward the shared aircraft-body target bearing, not
             # the provider's raw yaw channel (optical roll when vertical).
             bearing_deg = decision.bearing_deg
-            raw_yaw_rate = 0.0 if bearing_deg is None else self._calculate_yaw_rate(bearing_deg)
+            raw_yaw_rate = 0.0 if (bearing_deg is None or self._capture_active) else self._calculate_yaw_rate(bearing_deg)
             if decision.state == GuidanceState.REARWARD_GRACE:
                 # Grace uses the direct ray and avoids a yaw command. This
                 # prevents an immediate direction reversal at the boundary.

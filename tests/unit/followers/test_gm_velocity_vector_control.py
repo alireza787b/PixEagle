@@ -72,6 +72,11 @@ def _build_follower_stub(
     follower.angle_deadzone = 0.0         # no deadzone → deterministic pass-through
     follower.angle_smoothing_alpha = 1.0  # alpha=1 → no EMA smoothing
 
+    # --- adaptive vertical closure & final-approach capture (new) ---
+    follower.vertical_gain = 1.0           # preserve pure-projection semantics in these tests
+    follower.capture_depression_deg = 90.0  # effectively off for the projection fixtures
+    follower._capture_active = False
+
     # --- _gimbal_to_body_vector() ---
     follower.mount_type = 'HORIZONTAL'
 
@@ -428,6 +433,81 @@ def test_altitude_control_enabled_preserves_x_and_y():
         f"Expected fwd≈{expected:.4f} right≈{expected:.4f}, "
         f"got fwd={fwd:.4f} right={right:.4f}."
     )
+
+
+# ---------------------------------------------------------------------------
+# Tests: adaptive vertical closure and final-approach capture
+# ---------------------------------------------------------------------------
+
+def test_adaptive_vertical_gain_scales_only_the_vertical_component():
+    """VERTICAL_GAIN steepens descent without redistributing horizontal speed."""
+    follower = _build_follower_stub(enable_altitude_control=True, current_velocity_magnitude=3.0)
+    follower.vertical_gain = 3.0
+
+    commands = _run_normalization(follower, _DIAGONAL_YAW_DEG, _DIAGONAL_PITCH_DEG)
+
+    assert commands['vel_body_down'] == pytest.approx(3.0 * math.sqrt(3.0))
+    horizontal = math.hypot(commands['vel_body_fwd'], commands['vel_body_right'])
+    assert horizontal == pytest.approx(3.0 * math.sqrt(2.0 / 3.0))
+
+
+def test_capture_stops_horizontal_pursuit_and_descends_vertically_without_yaw():
+    """Inside the capture band the follower descends on Z and stops orbiting."""
+    follower = _build_follower_stub(enable_altitude_control=True, current_velocity_magnitude=4.0)
+    follower.mount_type = 'VERTICAL'
+    follower.capture_depression_deg = 30.0
+    follower.active_lateral_mode = 'coordinated_turn'
+    follower._calculate_yaw_rate = MagicMock(side_effect=lambda bearing: bearing)
+    follower.yaw_smoother = MagicMock()
+    follower.yaw_smoother.apply.side_effect = lambda rate, _dt, _speed: rate
+
+    # VERTICAL pitch=135 -> depression=+45 (clearly inside the capture band).
+    commands = _run_normalization(follower, yaw_deg=0.0, pitch_deg=135.0, roll_deg=0.0)
+
+    assert commands['vel_body_fwd'] == 0.0
+    assert commands['vel_body_right'] == 0.0
+    assert commands['vel_body_down'] == pytest.approx(4.0)
+    assert commands['yawspeed_deg_s'] == 0.0
+
+
+def test_capture_requires_altitude_control():
+    """Public horizontal-only profiles must never enter vertical capture."""
+    follower = _build_follower_stub(enable_altitude_control=False, current_velocity_magnitude=4.0)
+    follower.mount_type = 'VERTICAL'
+    follower.capture_depression_deg = 30.0
+
+    commands = _run_normalization(follower, yaw_deg=0.0, pitch_deg=120.0, roll_deg=0.0)
+
+    assert commands['vel_body_down'] == 0.0
+    assert commands['vel_body_fwd'] > 0.0
+
+
+def test_approach_simulation_descends_then_captures_without_orbit():
+    """Simulated closing approach: descending throughout, then horizontal freezes.
+
+    This reproduces the reported defect geometry (vertical mount, target
+    transitioning from ahead-and-level to below) and asserts the follower
+    descends monotonically during the approach and stops translating once the
+    depression enters the capture band, instead of orbiting the target.
+    """
+    follower = _build_follower_stub(enable_altitude_control=True, current_velocity_magnitude=4.0)
+    follower.mount_type = 'VERTICAL'
+    follower.vertical_gain = 2.0
+    follower.capture_depression_deg = 70.0
+    follower.active_lateral_mode = 'sideslip'
+
+    down_sequence = []
+    for pitch_deg in (105.0, 120.0, 135.0, 150.0):  # depression 15..60 deg
+        commands = _run_normalization(follower, yaw_deg=0.0, pitch_deg=pitch_deg, roll_deg=0.0)
+        assert commands['vel_body_down'] > 0.0
+        down_sequence.append(commands['vel_body_down'])
+    assert down_sequence == sorted(down_sequence)
+
+    # depression = 80 deg -> inside the capture band -> no horizontal pursuit
+    commands = _run_normalization(follower, yaw_deg=0.0, pitch_deg=170.0, roll_deg=0.0)
+    assert commands['vel_body_fwd'] == 0.0
+    assert commands['vel_body_right'] == 0.0
+    assert commands['vel_body_down'] > 0.0
 
 
 # ---------------------------------------------------------------------------
