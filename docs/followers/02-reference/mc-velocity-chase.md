@@ -8,6 +8,10 @@
 
 Evidence and animation: [follower evidence gallery](follower-visual-guide.md).
 
+The shared `mc_yawspeed_deg_s` PID gains are in degrees per second, as in MC
+Position. MC Chase converts all three gains to its internal rad/s units on
+initialization and live gain updates; the MAVSDK command is converted back once.
+
 ---
 
 ## Overview
@@ -55,6 +59,26 @@ Normalized image X increases to the right. A target to image-right requests
 positive body-right velocity in sideslip mode or positive clockwise MAVSDK yaw
 rate in coordinated-turn mode. Camera and gimbal mount transforms must be
 applied before this follower contract.
+
+### Fixed-camera roll stabilization
+
+`MC_VELOCITY_CHASE.CHASE_CAMERA_STABILIZATION` accepts `off` (default), `low`,
+`medium`, or `high`. The enabled modes remove roll from image X for a forward,
+body-aligned camera with square pixels, using fresh aircraft roll and the
+measurement's image dimensions. They then filter lateral input with a 50, 100,
+or 200 ms time constant. This is separate from pitch/altitude compensation.
+Missing attitude or image dimensions leaves the roll correction unused; lateral
+filtering continues. Stop and retarget reset the filter history.
+
+Use `off` for rotated, mirrored, oblique or gimballed cameras. The setting is an
+experimental tuning option; unit geometry checks alone do not establish closed-loop
+stability. Compare image error and aircraft motion in Gazebo before using it on an aircraft.
+
+Camera rotation contributes directly to image-feature motion (the interaction
+matrix in [Chaumette and Hutchinson, 2006, equation 9](https://faculty.cc.gatech.edu/~seth/ResPages/pdfs/ChaHut06.pdf)).
+PX4 converts velocity error into acceleration and attitude commands through its
+[existing controller](https://docs.px4.io/main/en/flight_stack/controller_diagrams).
+The compensation above changes the visual input; PX4 retains aircraft control.
 
 ### Vertical Control
 

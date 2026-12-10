@@ -76,7 +76,7 @@ import logging
 import numpy as np
 import time
 import asyncio
-from math import degrees
+from math import cos, degrees, expm1, isfinite, radians, sin
 from typing import Tuple, Optional, Dict, Any, List, Deque
 from datetime import datetime
 from collections import deque
@@ -145,9 +145,12 @@ class MCVelocityChaseFollower(BaseFollower):
             raise ValueError(f"Invalid initial target coordinates: {initial_target_coords}")
         
         self.initial_target_coords = initial_target_coords
+        self._stabilized_lateral_error = None
 
         # Get configuration section
         config = getattr(Parameters, 'MC_VELOCITY_CHASE', {})
+        self.camera_stabilization = config.get('CHASE_CAMERA_STABILIZATION', 'off')
+        self._camera_filter_time_s = {'off': 0., 'low': .05, 'medium': .1, 'high': .2}[self.camera_stabilization]
 
         # Load body velocity chase specific parameters from config
         self.initial_forward_velocity = config.get('INITIAL_FORWARD_VELOCITY', 0.0)
@@ -498,7 +501,9 @@ class MCVelocityChaseFollower(BaseFollower):
         """
         try:
             gains = Parameters.PID_GAINS[axis]
-            return gains['p'], gains['i'], gains['d']
+            values = gains['p'], gains['i'], gains['d']
+            # Yaw image gains are configured in deg/s; this PID's output limits are rad/s.
+            return tuple(radians(value) for value in values) if axis == 'mc_yawspeed_deg_s' else values
         except KeyError as e:
             logger.error(f"PID gains not found for axis '{axis}': {e}")
             raise KeyError(f"Invalid PID axis '{axis}'. Check Parameters.PID_GAINS configuration.")
@@ -516,7 +521,7 @@ class MCVelocityChaseFollower(BaseFollower):
                 self._update_pid_gains_from_config(self.pid_right, 'mc_vel_body_right', 'MC Velocity Chase')
 
             if self.pid_yaw_speed is not None:
-                self._update_pid_gains_from_config(self.pid_yaw_speed, 'mc_yawspeed_deg_s', 'MC Velocity Chase')
+                self.pid_yaw_speed.tunings = self._get_pid_gains('mc_yawspeed_deg_s')
 
             if self.pid_down is not None:
                 self._update_pid_gains_from_config(self.pid_down, 'mc_vel_body_down', 'MC Velocity Chase')
@@ -1356,6 +1361,30 @@ class MCVelocityChaseFollower(BaseFollower):
         if getattr(self, '_native_initial_speed_revision', -1) == 0:
             self._native_initial_speed_revision = session.controls.current_control.revision
 
+    def _stabilize_camera_target(self, target_coords, tracker_data, dt):
+        """De-roll a forward fixed camera's image X, then filter its lateral signal."""
+        time_constant = getattr(self, '_camera_filter_time_s', 0.)
+        if not time_constant:
+            return target_coords
+        x, y = target_coords
+        aim_x, aim_y = self.initial_target_coords
+        lateral_error = x - aim_x
+        roll = getattr(self.px4_controller, 'current_roll', None)
+        receipt = getattr(self.px4_controller, '_attitude_receipt_monotonic_s', None)
+        measurement = tracker_data.image_measurement
+        if (measurement is not None and type(roll) in (float, int) and isfinite(roll)
+                and type(receipt) in (float, int)
+                and 0. <= time.monotonic() - receipt <= self.px4_controller.get_telemetry_stale_timeout_s()):
+            width, height = measurement.image_size_px
+            angle = radians(roll)
+            # Normalized X/Y span different pixel lengths; rotate in square-pixel coordinates.
+            lateral_error = lateral_error * cos(angle) - (y - aim_y) * sin(angle) * height / width
+        previous = self._stabilized_lateral_error
+        alpha = -expm1(-dt / time_constant)
+        lateral_error = lateral_error if previous is None else previous + alpha * (lateral_error - previous)
+        self._stabilized_lateral_error = lateral_error
+        return aim_x + lateral_error, y
+
     def calculate_control_commands(self, tracker_data: TrackerOutput) -> bool:
         """
         Calculates and sets body velocity control commands with dual-mode lateral guidance.
@@ -1410,7 +1439,7 @@ class MCVelocityChaseFollower(BaseFollower):
             # reaches follower math. Keep only profile-input validation here.
             if not self.validate_target_coordinates(target_coords):
                 return False
-            tracking_coords = target_coords
+            tracking_coords = self._stabilize_camera_target(target_coords, tracker_data, dt)
             
             # Update forward velocity using ramping logic
             forward_velocity = self._update_forward_velocity(dt)
@@ -1723,6 +1752,7 @@ class MCVelocityChaseFollower(BaseFollower):
 
     def reset_control_session(self) -> None:
         super().reset_control_session()
+        self._stabilized_lateral_error = None
         self.current_forward_velocity = self.initial_forward_velocity
         self.target_forward_velocity = self.max_forward_velocity
 
@@ -1730,14 +1760,9 @@ class MCVelocityChaseFollower(BaseFollower):
         return self.reset_chase_state() is not False
 
     def reset_chase_state(self) -> None:
-        """
-        Resets chase-specific state variables to initial conditions including mode state.
-        
-        Useful for reinitializing after mode switches or error recovery.
-        """
+        """Reset target history while retaining the current session's forward speed."""
         try:
-            # Reset velocity state
-            self.current_forward_velocity = self.initial_forward_velocity
+            self._stabilized_lateral_error = None
             self.smoothed_right_velocity = 0.0
             self.smoothed_down_velocity = 0.0
             self.smoothed_yaw_speed = 0.0

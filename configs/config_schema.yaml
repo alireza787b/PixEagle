@@ -7095,6 +7095,21 @@ sections:
     category: follower
     icon: sports_motorsports
     parameters:
+      CHASE_CAMERA_STABILIZATION:
+        type: string
+        default: 'off'
+        description: 'Forward fixed camera roll compensation with lateral filtering: off, 50 ms, 100 ms or 200 ms.'
+        reload_tier: follower_restart
+        reboot_required: false
+        options:
+        - value: 'off'
+          label: 'Off'
+        - value: low
+          label: Low
+        - value: medium
+          label: Medium
+        - value: high
+          label: High
       REQUESTED_SPEED:
         type: float
         default: 0.5

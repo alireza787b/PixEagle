@@ -25,8 +25,7 @@ class VectorGuidanceSession(PhaseGuidanceSession):
                  observation_timeout_s: float, clock=time.monotonic,
                  fixed_wing_policy: FixedWingGuidancePolicy | None = None,
                  expected_layout: AircraftLayout = AircraftLayout.AUTO, initial_phase: AirframePhase | None = None,
-                 fixed_wing_strategy: FixedWingVectorGuidance | None = None,
-                 fixed_wing_vertical_gain: float = 1.0):
+                 fixed_wing_strategy: FixedWingVectorGuidance | None = None):
         super().__init__(identity, capabilities, profile_name=profile_name, controls=controls,
                          supported_phases=supported_phases, altitude_control=altitude_control,
                          altitude_limits=altitude_limits, confirmation_s=confirmation_s,
@@ -37,8 +36,7 @@ class VectorGuidanceSession(PhaseGuidanceSession):
             raise ValueError("fixed_wing_strategy_contract_invalid")
         self.fixed_wing = fixed_wing_strategy or FixedWingVectorGuidance(enable_altitude_control=altitude_control,
                                                 geometry_policy=geometry_policy, policy=fixed_wing_policy,
-                                                unrestricted_capability=capabilities.unrestricted_speed_supported,
-                                                vertical_gain=fixed_wing_vertical_gain)
+                                                unrestricted_capability=capabilities.unrestricted_speed_supported)
         self.last_guidance = None
 
     @property

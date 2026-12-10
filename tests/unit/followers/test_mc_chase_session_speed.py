@@ -229,8 +229,11 @@ def test_chase_zero_to_increase_bounds_real_pid_translation_without_gimbal_slew(
 
 def test_retarget_preserves_speed_revision_and_stop_cannot_clear_replacement(chase, mock_px4):
     chase.update_session_control('requested_speed', 3., 0)
+    chase.current_forward_velocity = 2.
     before = chase.session_controls()
-    assert chase.reset_target_state('operator_target_retarget')
+    assert chase.prepare_for_target_transition('operator_target_retarget')
+    assert chase.current_forward_velocity == 2.
+    assert chase._update_forward_velocity(.1) >= 2.
     assert chase.session_controls() == before
     chase.release_session_controls()
     replacement = MCVelocityChaseFollower(mock_px4, (0., 0.))

@@ -61,6 +61,27 @@ to SafetyManager limits. Explicit saved altitude and sideslip choices are
 preserved. Vertical velocity remains zero while `ENABLE_ALTITUDE_CONTROL` is
 false or its direction is altitude-limited.
 
+### Straight MC approaches
+
+With altitude control enabled, `sideslip` keeps all three velocity components
+on the measured line of sight. `coordinated_turn` instead uses yaw and forward
+motion; turning radius and response lag mean that it does not promise a straight
+spatial path. Use the existing per-follower lateral mode for the required behavior.
+
+PX4 must be configured for the requested motion. Its
+[`MPC_Z_VEL_MAX_DN` and `MPC_Z_VEL_MAX_UP` limits](https://docs.px4.io/main/en/advanced_config/parameter_reference#MPC_Z_VEL_MAX_DN)
+apply in Offboard as well. If vertical speed saturates while forward speed does
+not, the realized approach becomes shallower. PixEagle does not change those
+vehicle parameters when following starts. Set compatible vehicle limits or
+reduce the requested session speed through the existing controls.
+
+The former hidden 2x vertical multiplier and 70-degree capture cutoff have been
+removed: they steepened the requested ray and then abandoned horizontal closure
+while the target was still offset. They could not overcome PX4 velocity limits.
+The shared vertical-direction classifier still handles a directly overhead or
+underneath target. FW guidance retains PX4's native course, height-rate and
+climb/sink envelopes; it cannot perform a multicopter's arbitrary straight path.
+
 ### Direction states
 
 The follower uses one shared `GimbalGuidanceClassifier` after the canonical
