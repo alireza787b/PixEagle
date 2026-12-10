@@ -2,6 +2,10 @@
 
 Welcome to the PixEagle documentation. This guide will help you find the information you need.
 
+**Coming soon: native GCS compatibility.** See the
+[Gazebo SITL preview](../README.md#coming-soon-native-gcs-support) and the
+[development workflow](followers/05-development/ubuntu-training-platform.md).
+
 ## Quick Links
 
 | Document | Description |
