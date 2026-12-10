@@ -206,7 +206,17 @@ class RenderedGimbalSource:
         if (measured is None or abs(measured[0] - pose.timestamp_us) * 1e-6 > self.model.settings.maximum_pose_gap_s
                 or not 0 <= self.clock() - measured[2] <= self.model.settings.maximum_pose_gap_s):
             raise ValueError('gimbal_joint_feedback_unavailable')
-        relative = inverse(pose.body_to_ned).compose(orientation)
+        # Stabilize the displayed image, including its configured decoder rotation.
+        sensor_orientation = orientation.compose(Quaternion.from_euler(
+            math.radians(self.config.get('frame_rotation_deg', 0)), 0., 0.))
+        relative = inverse(pose.body_to_ned).compose(sensor_orientation)
+        sensor_to_body_flu = FLU_TO_FRD.compose(relative).compose(FLU_TO_FRD)
+        try:
+            return self.kinematics.targets(sensor_to_body_flu, measured[1])
+        except ValueError as error:
+            if str(error) != 'gimbal_joint_direction_unreachable':
+                raise
+        # Keep the optical target when mechanical limits prevent a level image.
         return self.kinematics.pointing_targets(FLU_TO_FRD.rotate(relative.rotate(Vector3(1., 0., 0.))), measured[1])
 
     def stop(self, *_):

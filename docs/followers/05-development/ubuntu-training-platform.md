@@ -92,6 +92,22 @@ recenter the camera. This is simulator framing, not a hardware auto-gimbal polic
 
 ## Agent and advanced use
 
+For an explicitly selected private experiment, the existing
+`PIXEAGLE_SIM_EXPERIMENTAL=1` switch imports behavior settings from
+`~/.config/pixeagle/private-experimental.yaml`. Set
+`PIXEAGLE_SIM_EXPERIMENTAL_CONFIG` to use another private YAML file. These
+settings stay outside the repository; public defaults are unchanged. The switch
+does not bypass PX4 checks or rewrite its vehicle parameters. Match PX4's native
+velocity limits to the intended experiment using its existing parameter tools.
+
+The `--altitude-control on|off` profile argument selects target-directed vertical
+guidance. The beginner 2D profiles use `off`; an experimental 3D profile can use
+`on`. This is independent of the altitude protection limits.
+
+On a desktop with `xdg-dbus-proxy` and `xdg-open`, the QGC container uses a filtered
+standard desktop portal to open Dashboard links in the host browser. The portal
+has no aircraft-control role.
+
 ```bash
 # Show all configured IDs, including advanced profiles; launches nothing.
 python tools/launch_training.py --headless --list

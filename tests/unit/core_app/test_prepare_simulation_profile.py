@@ -106,10 +106,10 @@ def test_bounded_continuity_is_explicit_in_private_sih_profile(tmp_path):
     config = yaml.safe_load((directory / "configs/config.yaml").read_text())
     assert config["FOLLOWER_CIRCUIT_BREAKER"] is True
     assert config["TargetContinuity"] == {
-        "MODE": "bounded_decay", "MAX_COAST_TIME_S": 8.0,
-        "MAX_COAST_DISTANCE_M": 4.0, "REACQUIRE_CONFIRMATION_S": 0.5,
-        "MAX_RETARGET_TIME_S": 8.0,
-        "AUTHORITY_RESTORE_TIME_S": 0.5, "TERMINAL_ACTION": "hold",
+        "MODE": "bounded_decay", "MAX_COAST_TIME_S": 1.0,
+        "MAX_COAST_DISTANCE_M": 2.0, "REACQUIRE_CONFIRMATION_S": 0.5,
+        "MAX_RETARGET_TIME_S": 3.0,
+        "AUTHORITY_RESTORE_TIME_S": 1.0, "TERMINAL_ACTION": "hold",
         "RETARGET_ANGLE_BLEND_FRACTION": 0.7,
         "RETARGET_PROVISIONAL_AUTHORITY_FRACTION": 0.5,
         "RETARGET_RESTORE_TIME_S": 0.5,
@@ -120,6 +120,25 @@ def test_bounded_continuity_is_explicit_in_private_sih_profile(tmp_path):
     }
     assert config["Follower"]["FollowerOverrides"]["GM_VELOCITY_VECTOR"]["LATERAL_GUIDANCE_MODE"] == "coordinated_turn"
     assert validate(directory)["continuity_mode"] == "bounded_decay"
+
+
+def test_experimental_profile_preserves_operator_budgets_without_copying_transport_addresses(tmp_path, monkeypatch):
+    private = tmp_path / 'experimental.yaml'
+    private.write_text(yaml.safe_dump({
+        'TargetContinuity': {'MAX_COAST_TIME_S': 9., 'MAX_COAST_DISTANCE_M': 17., 'MAX_RETARGET_TIME_S': 7.},
+        'MAVLink': {'MAVLINK_STALE_TIMEOUT_S': 5., 'MAVLINK_HOST': 'hardware-only'},
+    }))
+    monkeypatch.setenv('PIXEAGLE_SIM_EXPERIMENTAL', '1')
+    monkeypatch.setenv('PIXEAGLE_SIM_EXPERIMENTAL_CONFIG', str(private))
+    directory = tmp_path / 'sih'
+    prepare(directory, recorded_video='test4.mp4', tracking_engine='local',
+            follower_mode='mc_velocity_chase', continuity_mode='bounded_decay')
+    config = yaml.safe_load((directory / 'configs/config.yaml').read_text())
+    assert config['TargetContinuity']['MAX_COAST_TIME_S'] == 9.
+    assert config['TargetContinuity']['MAX_COAST_DISTANCE_M'] == 17.
+    assert config['TargetContinuity']['MAX_RETARGET_TIME_S'] == 7.
+    assert config['MAVLink']['MAVLINK_STALE_TIMEOUT_S'] == 5.
+    assert config['MAVLink']['MAVLINK_HOST'] == '127.0.0.1'
 
 
 @pytest.mark.parametrize(

@@ -197,6 +197,8 @@ def prepare(
             ):
                 if isinstance(private_cfg.get(section), dict):
                     config.setdefault(section, {}).update(private_cfg[section])
+            if "MAVLINK_STALE_TIMEOUT_S" in private_cfg.get("MAVLink", {}):
+                config["MAVLink"]["MAVLINK_STALE_TIMEOUT_S"] = private_cfg["MAVLink"]["MAVLINK_STALE_TIMEOUT_S"]
     if gazebo_camera is not None:
         config['VideoSource'].update(VIDEO_SOURCE_TYPE='GAZEBO_CAMERA', GAZEBO_CAMERA=dict(gazebo_camera),
             USE_GSTREAMER=False, PIPELINE_MODE='REALTIME', FRAME_FLIP_MODE='none')
@@ -260,11 +262,6 @@ def prepare(
     # followers. Do not let fresh-install sparse defaults defeat the CLI mode.
     if tracking_engine == "camera":
         config["TargetContinuity"].pop("FollowerOverrides", None)
-    if continuity_mode == "bounded_decay":
-        config["TargetContinuity"].update(
-            MAX_COAST_TIME_S=10.0, MAX_COAST_DISTANCE_M=18.0,
-            MAX_RETARGET_TIME_S=10.0, AUTHORITY_RESTORE_TIME_S=0.5,
-        )
     config["FOLLOWER_CIRCUIT_BREAKER"] = True
     config["PX4"].update(
         SYSTEM_ADDRESS="udpin://127.0.0.1:14540",

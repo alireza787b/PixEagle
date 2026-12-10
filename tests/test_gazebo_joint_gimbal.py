@@ -118,3 +118,55 @@ def test_attached_observation_does_not_replace_missing_or_mismatched_links(attac
     with pytest.raises(ValueError):
         attached_observation(attached_message,aircraft_model='carrier',body_link='base_link',camera_link='camera_link',
             sensor_pose_link_flu=(-.04,0.,-.16,0.,0.,math.pi),received_at=100.)
+
+
+@pytest.mark.parametrize('limited', [False, True])
+def test_rendered_provider_levels_image_when_reachable_and_keeps_target_at_roll_limit(limited):
+    import threading
+    from types import SimpleNamespace
+    from tools.gazebo_geometry import FLU_TO_FRD
+    from tools.gazebo_gimbal_provider import RenderedGimbalSource
+    source = object.__new__(RenderedGimbalSource)
+    source.config = {}
+    source.condition = threading.Condition()
+    source.clock = lambda: 10.
+    source.latest_joints = (1_000_000, (0., .05, 0.), 10.)
+    source.model = SimpleNamespace(settings=SimpleNamespace(maximum_pose_gap_s=.25))
+    source.kinematics = ZxyJointChain(Quaternion(1., 0., 0., 0.), Quaternion(1., 0., 0., 0.),
+                                    ((-math.pi, math.pi), (-.1, .1), (-math.pi, math.pi)))
+    desired_flu = Quaternion.from_euler(.5 if limited else 0., .3, .2)
+    desired_frd = FLU_TO_FRD.compose(desired_flu).compose(FLU_TO_FRD)
+    pose = SimpleNamespace(timestamp_us=1_000_000, body_to_ned=Quaternion(1., 0., 0., 0.))
+    targets = source.joint_targets(pose, desired_frd)
+    actual = source.kinematics.forward(targets)
+    if not limited:
+        alignment = abs(sum(getattr(actual, axis) * getattr(desired_flu, axis) for axis in ('w', 'x', 'y', 'z')))
+        assert alignment == pytest.approx(1.)
+    ray, expected = actual.rotate(Vector3(1., 0., 0.)), desired_flu.rotate(Vector3(1., 0., 0.))
+    assert (ray.x, ray.y, ray.z) == pytest.approx((expected.x, expected.y, expected.z))
+
+
+@pytest.mark.parametrize('rotation', [0, 90, 180, 270])
+def test_rendered_camera_stays_level_after_configured_decoder_rotation(rotation):
+    import threading
+    from types import SimpleNamespace
+    from tools.gazebo_geometry import FLU_TO_FRD
+    from tools.gazebo_gimbal_provider import RenderedGimbalSource, inverse
+    source = object.__new__(RenderedGimbalSource)
+    source.config = {'frame_rotation_deg': rotation}
+    source.condition = threading.Condition()
+    source.clock = lambda: 10.
+    source.latest_joints = (1_000_000, (0., 0., 0.), 10.)
+    source.model = SimpleNamespace(settings=SimpleNamespace(maximum_pose_gap_s=.25))
+    identity = Quaternion(1., 0., 0., 0.)
+    source.kinematics = ZxyJointChain(identity, identity, ((-math.pi, math.pi),) * 3)
+    pose = SimpleNamespace(timestamp_us=1_000_000, body_to_ned=identity)
+    sensor_flu = source.kinematics.forward(source.joint_targets(pose, identity))
+    sensor_frd = FLU_TO_FRD.compose(sensor_flu).compose(FLU_TO_FRD)
+    # A fixed landmark must return to the same image point after sensor pose + decoder rotation.
+    ray = inverse(sensor_frd).rotate(Vector3(1., .2, .3))
+    x, y = ray.y / ray.x, ray.z / ray.x
+    angle = math.radians(rotation)
+    displayed = (x * math.cos(angle) - y * math.sin(angle),
+                 x * math.sin(angle) + y * math.cos(angle))
+    assert displayed == pytest.approx((.2, .3))
