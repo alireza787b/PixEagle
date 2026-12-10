@@ -1511,6 +1511,14 @@ SCHEMA_OVERRIDES = {
         'description': 'How often to check altitude safety (seconds)'},
 
     # MC_VELOCITY_CHASE — velocity/acceleration params wrongly capped at 1.0
+    'MC_VELOCITY_CHASE.CHASE_CAMERA_STABILIZATION': {
+        'type': 'string', 'options': [
+            {'value': 'off', 'label': 'Off'}, {'value': 'low', 'label': 'Low'},
+            {'value': 'medium', 'label': 'Medium'}, {'value': 'high', 'label': 'High'},
+        ],
+        'description': 'Forward fixed camera roll compensation with lateral filtering: off, 50 ms, 100 ms or 200 ms.',
+        'reload_tier': 'follower_restart',
+    },
     'MC_VELOCITY_CHASE.REQUESTED_SPEED': {'type': 'float', 'nullable': True, 'min': 0.0,
         'max': 30.0, 'step': 0.5, 'unit': 'm/s', 'reload_tier': 'follower_restart',
         'description': 'Requested 3D speed at session start; null or a missing saved value retains the previous forward target. Session adjustments are temporary.'},

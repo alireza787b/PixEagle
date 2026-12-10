@@ -1226,6 +1226,8 @@ GM_VELOCITY_VECTOR:
   # now in Follower.General (with per-follower overrides in Follower.FollowerOverrides)
 
 MC_VELOCITY_CHASE:
+  # Forward fixed camera: de-roll image X and smooth lateral input (off/low/medium/high).
+  CHASE_CAMERA_STABILIZATION: "off"
   # === Forward Velocity Ramping ===
   # NOTE: Max velocity limits are now in Safety.GlobalLimits (single source of truth)
   REQUESTED_SPEED: 0.5                   # m/s - session startup request; null/missing retains the saved forward target

@@ -47,15 +47,7 @@ jobs:
           bash -n scripts/stop.sh
           find scripts -name '*.sh' -print0 | xargs -0 -n1 bash -n
 
-      - name: Run unit tests
-        run: |
-          PYTHONPATH=src pytest tests/unit -ra --tb=short -m "not slow and not sitl and not px4 and not e2e and not hardware and not manual" --strict-config
-
-      - name: Run integration tests
-        run: |
-          PYTHONPATH=src pytest tests/integration -ra --tb=short -m "not slow and not sitl and not px4 and not e2e and not hardware and not manual" --strict-config
-
-      - name: Generate coverage report
+      - name: Run test suite with coverage
         run: |
           PYTHONPATH=src pytest tests/ -m "not sitl and not px4 and not e2e and not hardware and not manual" --cov=src/classes/followers --cov=src/classes/safety_manager --cov-report=xml --cov-report=term-missing --strict-config
 

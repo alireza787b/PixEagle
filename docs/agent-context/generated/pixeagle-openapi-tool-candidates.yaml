@@ -25,7 +25,7 @@ source:
   - file: src/classes/api_legacy_config_routes.py
     sha256: 3f9ac8aba8407adca8f786c9e7ab4dffad271505b093f20071d240bee168991e
   - file: src/classes/api_legacy_follower_routes.py
-    sha256: af748daecdb70706cf065b09cd98e062de4f8b557cafc0ba2309c660da27f100
+    sha256: ce5d06343ea511dff6cc8f23c0cf49faff393339a05334f2b3e161c2fd3a6f72
   - file: src/classes/api_legacy_gstreamer_routes.py
     sha256: 298bdbcf949365ab842f077c34bc6795697ff5d59a3c26c1a64eed7d5d85427b
   - file: src/classes/api_legacy_media_routes.py
@@ -51,7 +51,7 @@ source:
   - file: src/classes/api_v1_following_controls.py
     sha256: a9d00643846aac0b101086cf6cda7c6166315b05d6ac23d54be681dad29d80c2
   - file: src/classes/api_v1_native_following.py
-    sha256: f718c256f48bb890e9e8f6311fd6f9895ba2758fde533453f2eb52ec3d4c2bf7
+    sha256: ff5e6f367f8100567e82bf33b865208e82631e7d6340f3af1483e119d227dc85
   - file: src/classes/follower_catalog.py
     sha256: ec19c985db37f93bf8b4eff956dc9c8a42690a4ba1adb3549e0aa461d13a59f6
   - file: configs/follower_commands.yaml

@@ -22,6 +22,9 @@ from classes.tracker_runtime_status import (
 )
 
 
+START_WAIT_REASONS = frozenset({"vehicle_not_armed", "vehicle_not_airborne", "target_not_tracking"})
+
+
 def _mapping(value: Any) -> Dict[str, Any]:
     return dict(value) if isinstance(value, Mapping) else {}
 

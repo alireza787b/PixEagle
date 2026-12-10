@@ -246,7 +246,7 @@ const FollowerStatusCard = memo(({ followerData = {} }) => {
   };
 
   return (
-    <Card sx={{ height: '100%', opacity: isTransitioning ? 0.7 : 1, transition: 'opacity 0.3s' }}>
+    <Card sx={{ height: '100%' }}>
       <CardContent>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
           <Typography variant="h6" gutterBottom>

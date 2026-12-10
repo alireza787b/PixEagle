@@ -505,8 +505,8 @@ class PX4InterfaceManager:
             hardware = identification.hardware_uid
             hardware = hardware if isinstance(hardware, str) and hardware else None
         except Exception:
-            uid, hardware = None, None
-        if generation != self._connection_generation or not self.active_mode:
+            return
+        if uid is None or generation != self._connection_generation or not self.active_mode:
             return
         previous = self._aircraft_identity
         if previous is None or previous["autopilot_uid"] != uid:
@@ -541,15 +541,14 @@ class PX4InterfaceManager:
         return binding
 
     def get_aircraft_kind(self) -> AircraftKind:
-        """Use fresh observed MAV_TYPE from the verified aircraft, never config."""
+        """Use observed MAV_TYPE from the matching aircraft; live readiness is checked separately."""
         manager = getattr(self, "mavlink_data_manager", None)
         if manager is None and self.app_controller is not None:
             manager = getattr(self.app_controller, "mavlink_data_manager", None)
         getter = getattr(manager, "get_flight_state", None)
         state = getter() if callable(getter) else {}
         identity = self.get_aircraft_identity()
-        if (not isinstance(state, dict) or state.get("fresh") is not True
-                or not identity.get("connected") or not identity.get("autopilot_uid")
+        if (not isinstance(state, dict) or not identity.get("connected") or not identity.get("autopilot_uid")
                 or state.get("autopilot_uid") != identity.get("autopilot_uid")):
             return AircraftKind.UNKNOWN
         try:
@@ -1502,11 +1501,28 @@ class PX4InterfaceManager:
             if connection_generation is None
             else connection_generation
         )
+        grace_s = float(getattr(Parameters, "MAVSDK_RECONNECT_GRACE_S", 2.5))
+        stream = self.drone.core.connection_state()
         try:
-            async for state in self.drone.core.connection_state():
+            while True:
+                state = await stream.__anext__()
                 if connection_generation != self._connection_generation:
                     return
                 if bool(getattr(state, "is_connected", False)):
+                    continue
+                # A disconnect event can be a momentary MAVSDK blip. Hold a
+                # bounded grace window so status, verification and following do
+                # not tear down and flicker on a single drop; only a sustained
+                # outage declares connection loss.
+                connected_again = False
+                try:
+                    state = await asyncio.wait_for(stream.__anext__(), timeout=grace_s)
+                    connected_again = bool(getattr(state, "is_connected", False))
+                except (asyncio.TimeoutError, StopAsyncIteration):
+                    state = None
+                if connection_generation != self._connection_generation:
+                    return
+                if connected_again:
                     continue
                 if self.active_mode:
                     await self._handle_mavsdk_connection_loss(
@@ -1514,7 +1530,7 @@ class PX4InterfaceManager:
                         expected_generation=connection_generation,
                     )
                 return
-
+        except StopAsyncIteration:
             if (
                 self.active_mode
                 and connection_generation == self._connection_generation
@@ -2021,7 +2037,8 @@ class PX4InterfaceManager:
         rate_hz = self.get_follower_data_refresh_rate_hz()
         await asyncio.wait_for(
             asyncio.gather(self.drone.telemetry.set_rate_position(rate_hz),
-                           self.drone.telemetry.set_rate_velocity_ned(rate_hz)),
+                           self.drone.telemetry.set_rate_velocity_ned(rate_hz),
+                           self.drone.telemetry.set_rate_attitude_euler(rate_hz)),
             timeout=self.get_mavsdk_command_timeout_s(),
         )
         workers = {

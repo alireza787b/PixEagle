@@ -145,6 +145,19 @@ def test_mc_rates_respect_altitude_guidance_permission_for_saved_offset(factory,
 
 
 @pytest.mark.parametrize("refresh", [False, True])
+def test_mc_chase_yaw_gains_use_declared_degrees_per_second(factory, refresh):
+    def configure(config):
+        config['PID']['PID_GAINS']['mc_yawspeed_deg_s'].update(p=12., i=0., d=0.)
+
+    follower = factory('mc_velocity_chase', configure=configure)
+    if refresh:
+        Parameters.PID_GAINS['mc_yawspeed_deg_s']['p'] = 20.
+        follower._update_pid_gains()
+    _, _, yaw = follower._calculate_tracking_commands((.01, 0.))
+    assert math.degrees(yaw) == pytest.approx(.2 if refresh else .12)
+
+
+@pytest.mark.parametrize("refresh", [False, True])
 def test_mc_rate_image_gains_use_declared_degrees_per_second(factory, refresh):
     follower = factory("mc_attitude_rate")
     # Isolate P units from elapsed-time I/D, using the actual factory controllers.

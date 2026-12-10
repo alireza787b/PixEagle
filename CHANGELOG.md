@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+## Version 7.6.3 (2026-12-10) - Operator controls and guidance corrections
+
+- Keep Start available while arm, airborne or target readiness settles; retry
+  those conditions three times inside one cancelable startup task.
+- Use the command owner's TTL for tracker-stall and image-age checks, retain
+  observed aircraft type across delayed samples, and preserve experimental
+  simulator recovery budgets instead of overriding them in code.
+- Add opt-in fixed-camera roll compensation and lateral filtering for MC Chase.
+- Correct MC Chase's deg/s yaw gains at both initialization and live updates,
+  removing an unintended 57.3× gain from its rad/s internal controller.
+- Level the rendered gimbal image when joint limits permit, retaining optical
+  pointing when full stabilization is mechanically unreachable.
+- Preserve MC Chase's current forward speed during target replacement.
+- Remove the undeclared gimbal-vector vertical gain and capture cutoff; retain
+  line-of-sight projection and the existing shared direction classifier.
+
 ## Version 7.6.2 (2026-12-09) - Follow convergence and governance consolidation
 
 - Gimbal velocity-vector follower: add altitude-control-gated final-approach

@@ -179,6 +179,26 @@ def prepare(
         copied[relative] = _digest(target)
 
     config = yaml.safe_load((directory / "configs/config_default.yaml").read_text(encoding="utf-8"))
+    if os.environ.get("PIXEAGLE_SIM_EXPERIMENTAL") == "1":
+        # Reproduce the operator's real experimental flight profile inside the
+        # isolated simulator (behavior sections only; video/auth/ports remain
+        # simulator-owned). Public defaults are never changed.
+        private_path = Path(os.environ.get(
+            "PIXEAGLE_SIM_EXPERIMENTAL_CONFIG",
+            str(Path.home() / ".config/pixeagle/private-experimental.yaml"),
+        ))
+        if private_path.exists():
+            private_cfg = yaml.safe_load(private_path.read_text(encoding="utf-8")) or {}
+            for section in (
+                "Safety", "Follower", "TargetContinuity", "FixedWingGuidance", "Estimator",
+                "Tracking", "GM_VELOCITY_VECTOR", "GM_VELOCITY_CHASE", "MC_VELOCITY_CHASE",
+                "MC_VELOCITY_POSITION", "MC_VELOCITY_DISTANCE", "MC_VELOCITY_GROUND",
+                "MC_ATTITUDE_RATE", "FW_ATTITUDE_RATE", "FW_NAVIGATION_CHASE", "GimbalTracker",
+            ):
+                if isinstance(private_cfg.get(section), dict):
+                    config.setdefault(section, {}).update(private_cfg[section])
+            if "MAVLINK_STALE_TIMEOUT_S" in private_cfg.get("MAVLink", {}):
+                config["MAVLink"]["MAVLINK_STALE_TIMEOUT_S"] = private_cfg["MAVLink"]["MAVLINK_STALE_TIMEOUT_S"]
     if gazebo_camera is not None:
         config['VideoSource'].update(VIDEO_SOURCE_TYPE='GAZEBO_CAMERA', GAZEBO_CAMERA=dict(gazebo_camera),
             USE_GSTREAMER=False, PIPELINE_MODE='REALTIME', FRAME_FLIP_MODE='none')
@@ -211,6 +231,7 @@ def prepare(
     if gazebo_gimbal is not None:
         config['GimbalTracker'].update(ENABLED=True,
             CONTROL_ENABLED=gazebo_gimbal.get('control_contract') == 'rendered_scene_v1',
+            HOME_AFTER_TRANSITION=True,
             PROVIDER='topotek_sip_udp', MOUNT_TYPE=mount_type, GAZEBO_INPUT=dict(gazebo_gimbal))
     if fixed_camera_calibration is not None:
         from classes.fixed_camera_calibration import FixedCameraCalibration
@@ -241,16 +262,12 @@ def prepare(
     # followers. Do not let fresh-install sparse defaults defeat the CLI mode.
     if tracking_engine == "camera":
         config["TargetContinuity"].pop("FollowerOverrides", None)
-    if continuity_mode == "bounded_decay":
-        config["TargetContinuity"].update(
-            MAX_COAST_TIME_S=8.0, MAX_COAST_DISTANCE_M=4.0,
-            MAX_RETARGET_TIME_S=8.0, AUTHORITY_RESTORE_TIME_S=0.5,
-        )
     config["FOLLOWER_CIRCUIT_BREAKER"] = True
     config["PX4"].update(
         SYSTEM_ADDRESS="udpin://127.0.0.1:14540",
         EXTERNAL_MAVSDK_SERVER=True, MAVSDK_SERVER_ADDRESS="127.0.0.1",
         MAVSDK_SERVER_PORT=50051,
+        MAVSDK_CONNECTION_TIMEOUT_S=45.0, MAVSDK_COMMAND_TIMEOUT_S=10.0,
     )
     config["MAVLink"].update(MAVLINK_ENABLED=True, MAVLINK_HOST="127.0.0.1", MAVLINK_PORT=8088)
     config["GStreamer"]["ENABLE_GSTREAMER_STREAM"] = False

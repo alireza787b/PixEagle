@@ -15,10 +15,12 @@ import math
 import os
 from pathlib import Path
 import re
+import shutil
 import signal
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 import uuid
 import xml.etree.ElementTree as ET
@@ -133,6 +135,23 @@ def container_args(name, token, primary, mounts, environment, image, *, display=
     if display:
         args += display_mounts()
     return [*args, image]
+
+
+def start_desktop_portal():
+    """Let the container open host URLs through the standard, filtered desktop portal."""
+    proxy = shutil.which('xdg-dbus-proxy')
+    address = os.environ.get('DBUS_SESSION_BUS_ADDRESS')
+    if not proxy or not address or not Path('/usr/bin/xdg-open').is_file():
+        return None, None
+    # Unix socket paths have a kernel length limit; evidence paths may exceed it.
+    private = tempfile.TemporaryDirectory(prefix='pixeagle-desktop-')
+    try:
+        child = subprocess.Popen([proxy, address, str(Path(private.name) / 'bus'),
+            '--filter', '--talk=org.freedesktop.portal.Desktop'], start_new_session=True)
+    except Exception:
+        private.cleanup()
+        raise
+    return child, private
 
 
 def wait_backend(runtime, *, timeout=75):
@@ -391,7 +410,8 @@ def start_gimbal_provider(runtime, profile, token, primary, baseline, scenario, 
     """One ideal instrumentation owner; no aircraft publisher is added."""
     import yaml
 
-    config = yaml.safe_load((profile / 'configs/config.yaml').read_text())['GimbalTracker']
+    settings = yaml.safe_load((profile / 'configs/config.yaml').read_text())
+    config = settings['GimbalTracker']
     private = runtime / 'gimbal-source'
     private.mkdir(mode=0o700)
     camera_private = runtime / 'camera'
@@ -402,7 +422,7 @@ def start_gimbal_provider(runtime, profile, token, primary, baseline, scenario, 
         articulated_geometry=scenario['articulated_geometry'],
         camera_mount=scenario['descriptor']['camera_mount'], gimbal_config=config,
         camera=camera_source, selection_max_age_s=FramePublisher.SELECTION_MAX_AGE_MS / 1000,
-        phase_horizon_view=True)
+        phase_horizon_view=True, frame_rotation_deg=settings['VideoSource']['FRAME_ROTATION_DEG'])
     source_path = runtime / 'gimbal-source.json'
     write(source_path, source)
     argv = container_args('pixeagle-training-gimbal-' + token[:12], token, primary,
@@ -612,6 +632,8 @@ def run(args):
     relay = None
     frontend = None
     gimbal_gui = None
+    desktop_portal = None
+    desktop_portal_directory = None
     containers = []
     receipt = dict(kind='isolated-gazebo-training-v1', source_commit=host.command('git', '-C', str(ROOT), 'rev-parse', 'HEAD'),
         scenario=scenario, firmware_build=baseline, commands_blocked_at_start=True,
@@ -722,11 +744,18 @@ def run(args):
                 LD_LIBRARY_PATH=f'{qt}/lib:{gst}:/mnt/hostlibs',
                 GST_PLUGIN_PATH=f'{gst}/gstreamer-1.0:/mnt/hostlibs/gstreamer-1.0',
                 GST_PLUGIN_SCANNER='/mnt/hostlibs/gstreamer1.0/gstreamer-1.0/gst-plugin-scanner')
+            desktop_portal, desktop_portal_directory = start_desktop_portal()
+            browser_mounts = []
+            if desktop_portal is not None:
+                browser_mounts = [('/usr/bin/xdg-open', '/usr/local/bin/xdg-open', True),
+                    (desktop_portal_directory.name, '/run/pixeagle-desktop', False)]
+                qgc_environment.update(DBUS_SESSION_BUS_ADDRESS='unix:path=/run/pixeagle-desktop/bus',
+                    XDG_CURRENT_DESKTOP='GNOME', GIO_USE_PORTALS='1')
             qgc = host.command(*container_args('pixeagle-training-qgc-' + token[:12], token, primary,
                 [(runtime / 'qgc', runtime / 'qgc', False), (args.qgc.parent, args.qgc.parent, True),
                  (args.qgc.parent.parent / 'qml', args.qgc.parent.parent / 'qml', True),
                  (qt, qt, True), (gst, gst, True),
-                 ('/usr/lib/x86_64-linux-gnu', '/mnt/hostlibs', True)],
+                 ('/usr/lib/x86_64-linux-gnu', '/mnt/hostlibs', True), *browser_mounts],
                 qgc_environment, host.WORKER_IMAGE, display=True), str(args.qgc), '--logging', 'Custom.PixEagle*.debug=true')
             containers.append(qgc)
             qgc_log = record_container_log(qgc, runtime / 'qgc-live.log')
@@ -758,7 +787,7 @@ def run(args):
         raise RuntimeError('A training component stopped; inspect retained logs')
     finally:
         closed = []
-        for child in (gimbal_gui, frontend, relay, qgc_log):
+        for child in (gimbal_gui, frontend, relay, qgc_log, desktop_portal):
             if child is not None:
                 try:
                     stop_child_group(child)
@@ -773,6 +802,8 @@ def run(args):
                 host.command('docker', 'rm', cid)
             except (OSError, RuntimeError, subprocess.SubprocessError) as error:
                 closed.append(dict(id=cid, cleanup_error=str(error)))
+        if desktop_portal_directory is not None:
+            desktop_portal_directory.cleanup()
         receipt.update(closed=closed, ended_at=time.time())
         if network_id:
             try:

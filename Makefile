@@ -389,6 +389,9 @@ sitl-gazebo-probe:
 sitl-gazebo-execute-px4:
 	@PYTHON_BIN="$(PYTHON)" bash scripts/sitl/run_px4_gazebo_visual_profile.sh --mode execute-gazebo --artifact-root reports/sitl
 
+training-clean:
+	@bash tools/cleanup_training_containers.sh
+
 video-udp-proof-dry-run:
 	@$(PYTHON) tools/run_udp_video_receiver_proof.py --dry-run --json
 

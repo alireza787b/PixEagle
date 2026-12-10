@@ -29,6 +29,18 @@ or see the
 A new PixEagle v7 walkthrough is planned; the repository documentation remains
 the source of truth for current setup and safety behavior.
 
+## Coming Soon: Native GCS Support
+
+Select targets from live video, control following, and adjust session speed
+inside QGroundControl. Native GCS compatibility is in development; the preview
+below shows the custom interface during a **Gazebo SITL** tailsitter flight.
+
+![PixEagle GCS development preview during a Gazebo SITL tailsitter flight](docs/assets/training/pixeagle-qgc-gazebo-sitl.png)
+
+Explore the [simulator workflow](docs/followers/05-development/ubuntu-training-platform.md)
+and [gimbal-vector guidance](docs/followers/02-reference/gm-velocity-vector.md).
+The preview shows simulated flight, not a released hardware integration.
+
 ## Quick Start
 
 ### Linux
