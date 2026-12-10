@@ -70,6 +70,7 @@ from classes.tracking_roi import (
 )
 from classes.circuit_breaker import FollowerCircuitBreaker
 from classes.following_readiness import (
+    START_WAIT_REASONS,
     evaluate_command_preview_start_readiness,
     evaluate_follower_guidance_input,
     evaluate_following_start_altitude,
@@ -3636,7 +3637,8 @@ class AppController:
 
     @property
     def _continuity_stall_timeout_s(self):
-        return .25
+        return OffboardCommander._validate_command_ttl_s(
+            getattr(getattr(self, 'offboard_commander', None), 'command_ttl_s', None))
 
     def _current_image_measurement(self, output) -> bool:
         """Qualify the original receipt within the existing dispatch/command budget."""
@@ -3648,15 +3650,13 @@ class AppController:
                 or not evaluate_tracker_command_freshness(output)['usable_for_following']):
             return False
         try:
-            ttl = getattr(getattr(self, 'offboard_commander', None), 'command_ttl_s', None)
-            timeout = min(OffboardCommander._validate_command_ttl_s(ttl), self._continuity_stall_timeout_s)
             provenance = context.provenance
             measurement.provenance.require_current(source_id=self.frame_publisher.stream_id,
                 source_epoch=self.frame_publisher.control_source_epoch,
                 target_generation=int(getattr(self, '_tracking_session_generation', 0)),
                 geometry_revision=provenance.geometry_revision,
                 calibration_revision=provenance.calibration_revision,
-                now_monotonic_s=time.monotonic(), max_receipt_age_s=timeout)
+                now_monotonic_s=time.monotonic(), max_receipt_age_s=self._continuity_stall_timeout_s)
             return True
         except (AttributeError, TypeError, ValueError):
             return False
@@ -3768,6 +3768,18 @@ class AppController:
                 raise DispatchRefused("following_guidance_superseded", DispatchRefusalKind.SUPERSEDED)
         return before_dispatch
 
+    async def _connect_px4_with_retry(self, native_start_guard, *, guidance_start_context):
+        """Keep one cancelable Start while its target or flight state settles."""
+        for attempt in range(3):
+            result = await self._connect_px4_on_flight_loop(
+                native_start_guard, guidance_start_context=guidance_start_context,
+            )
+            precondition = result.get("precondition", {})
+            if (not result.get("errors") or precondition.get("code") not in START_WAIT_REASONS
+                    or precondition.get("stage") != "before_start" or attempt == 2):
+                return result
+            await asyncio.sleep(0.5 * (2 ** attempt))
+
     async def _connect_px4_once_on_flight_loop(
         self, native_start_guard=None, native_attempt_id=None, native_aircraft_uid=None,
         *, guidance_start_context=_GUIDANCE_START_CONTEXT_UNCAPTURED,
@@ -3790,7 +3802,7 @@ class AppController:
         self._native_follow_start_connection_generation = None
 
         start_task = asyncio.create_task(
-            self._connect_px4_on_flight_loop(native_start_guard, guidance_start_context=guidance_start_context),
+            self._connect_px4_with_retry(native_start_guard, guidance_start_context=guidance_start_context),
             name="pixeagle-follow-start",
         )
         self._follow_start_task = start_task
@@ -4023,7 +4035,8 @@ class AppController:
                     native_start_guard("before_start")
                 except Exception as exc:
                     return {"steps": [], "errors": [str(exc)],
-                            "precondition": {"code": getattr(exc, "code", "native_follow_guard_failed")}}
+                            "precondition": {"code": getattr(exc, "code", "native_follow_guard_failed"),
+                                             "stage": "before_start"}}
             if getattr(self, "shutdown_flag", False):
                 result["errors"].append("Following cannot start during application shutdown.")
                 result["precondition"] = {"code": "application_shutting_down"}

@@ -128,3 +128,51 @@ async def test_preview_start_constructs_real_follower_with_only_its_declared_aim
         if ctrl.follower is not None:
             ctrl.follower.follower.release_session_controls()
         Parameters.publish_config_mapping(previous)
+
+
+@pytest.mark.parametrize("code", ["vehicle_not_armed", "vehicle_not_airborne", "target_not_tracking"])
+async def test_start_retries_readiness_before_acquiring_authority(monkeypatch, code):
+    ctrl = object.__new__(AppController)
+    waiting = {"errors": [code], "precondition": {"code": code, "stage": "before_start"}}
+    success = {"errors": []}
+    ctrl._connect_px4_on_flight_loop = AsyncMock(side_effect=[waiting, waiting, success])
+    sleep = AsyncMock()
+    monkeypatch.setattr("classes.app_controller.asyncio.sleep", sleep)
+    assert await ctrl._connect_px4_with_retry(None, guidance_start_context=None) == success
+    assert [call.args[0] for call in sleep.await_args_list] == [0.5, 1.0]
+
+
+@pytest.mark.parametrize("code,stage", [
+    ("aircraft_not_verified", "before_start"),
+    ("native_follow_context_stale", "before_start"),
+    ("following_hold_unconfirmed", "before_start"),
+    ("vehicle_not_airborne", "after_offboard"),
+])
+async def test_start_does_not_retry_replaced_identity_or_acquired_authority(monkeypatch, code, stage):
+    ctrl = object.__new__(AppController)
+    failure = {"errors": [code], "precondition": {"code": code, "stage": stage}}
+    ctrl._connect_px4_on_flight_loop = AsyncMock(return_value=failure)
+    sleep = AsyncMock()
+    monkeypatch.setattr("classes.app_controller.asyncio.sleep", sleep)
+    assert await ctrl._connect_px4_with_retry(None, guidance_start_context=None) == failure
+    ctrl._connect_px4_on_flight_loop.assert_awaited_once()
+    sleep.assert_not_awaited()
+
+
+async def test_stop_cancels_pending_readiness_retry(monkeypatch):
+    ctrl = object.__new__(AppController)
+    failure = {"errors": ["waiting"], "precondition": {"code": "target_not_tracking", "stage": "before_start"}}
+    ctrl._connect_px4_on_flight_loop = AsyncMock(return_value=failure)
+    sleeping = asyncio.Event()
+    async def backoff(_delay):
+        sleeping.set()
+        await asyncio.Event().wait()
+    monkeypatch.setattr("classes.app_controller.asyncio.sleep", backoff)
+    task = asyncio.create_task(ctrl._connect_px4_once_on_flight_loop(guidance_start_context=None))
+    await sleeping.wait()
+    assert ctrl._follow_start_task is not None
+    ctrl._follow_start_task.cancel()
+    result = await task
+    assert result["precondition"]["code"] == "native_follow_start_canceled"
+    assert ctrl._follow_start_task is None
+    ctrl._connect_px4_on_flight_loop.assert_awaited_once()

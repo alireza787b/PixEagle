@@ -264,7 +264,7 @@ export default function FollowerSessionControls({ active, showStop = false }) {
       return <Box key={control.control_id} sx={{ mt: 1 }}>
         <Typography variant="body2" sx={{ fontWeight: 600 }}>{control.label}</Typography>
         <Typography variant="caption" color="text.secondary">This session</Typography>
-        <Stack direction="row" spacing={0.5} alignItems="center">
+        <Stack direction="row" spacing={0.5} alignItems="center" useFlexGap flexWrap="wrap">
           <SpeedIcon sx={{ width: 20, height: 20, flexShrink: 0 }} titleAccess={control.label} />
           <Button variant="outlined" sx={{ minWidth: 44, width: 44, minHeight: 44, flexShrink: 0, p: 0, fontSize: '1.4rem' }} disabled={disabled || control.value <= control.minimum}
             aria-label={`Decrease requested speed by ${control.step} ${control.unit}`}
@@ -289,7 +289,7 @@ export default function FollowerSessionControls({ active, showStop = false }) {
             variant={control.override_active ? 'outlined' : 'text'}
             disabled={disabled || !control.override_active}
             aria-label="Restore saved speed limits"
-            title="Restore saved speed limits"
+            title="Restore saved speed limits; keep the current request or lower it to the saved limit"
             {...adjustmentHandlers(control.control_id, 0)}><RestoreIcon /></Button>}
         </Stack>
         <Collapse in={expanded === control.control_id}>

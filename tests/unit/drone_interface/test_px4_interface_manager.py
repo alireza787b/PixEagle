@@ -409,8 +409,25 @@ class TestPX4InterfaceManagerInitialization:
         assert px4_interface.active_mode is False
         assert px4_interface.get_telemetry_readiness()["state"] == "idle"
 
+    @pytest.mark.asyncio
+    async def test_identity_read_timeout_preserves_connection_identity(self, px4_interface):
+        px4_interface.active_mode = True
+        px4_interface.get_connection_status = MagicMock(return_value={'connected': True})
+        px4_interface.drone.info.get_identification = AsyncMock(
+            return_value=SimpleNamespace(legacy_uid=42, hardware_uid='hardware'))
+        await px4_interface.observe_aircraft_identity()
+        identity = px4_interface.get_aircraft_identity()
+        px4_interface.drone.info.get_identification.side_effect = asyncio.TimeoutError
+        await px4_interface.observe_aircraft_identity()
+        assert px4_interface.get_aircraft_identity() == identity
+        px4_interface.drone.info.get_identification.side_effect = None
+        px4_interface.drone.info.get_identification.return_value = SimpleNamespace(legacy_uid=43, hardware_uid='other')
+        await px4_interface.observe_aircraft_identity()
+        assert px4_interface.get_aircraft_identity()['autopilot_uid'] == '43'
+        assert px4_interface.get_aircraft_identity()['connection_generation'] != identity['connection_generation']
+
     @pytest.mark.parametrize('kind', ['multicopter', 'fixed_wing', 'vtol'])
-    def test_observed_aircraft_kind_requires_fresh_matching_identity(self, px4_interface, kind):
+    def test_observed_aircraft_kind_survives_sample_delay_but_requires_matching_identity(self, px4_interface, kind):
         from classes.aircraft_state import AircraftKind
         px4_interface.get_aircraft_identity = MagicMock(return_value={
             'connected': True, 'autopilot_uid': '42',
@@ -419,7 +436,7 @@ class TestPX4InterfaceManagerInitialization:
         px4_interface.mavlink_data_manager.get_flight_state.return_value = flight
         assert px4_interface.get_aircraft_kind() is AircraftKind(kind)
         flight['fresh'] = False
-        assert px4_interface.get_aircraft_kind() is AircraftKind.UNKNOWN
+        assert px4_interface.get_aircraft_kind() is AircraftKind(kind)
         flight.update(fresh=True, autopilot_uid='another')
         assert px4_interface.get_aircraft_kind() is AircraftKind.UNKNOWN
 

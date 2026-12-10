@@ -319,7 +319,7 @@ def test_verified_current_target_and_preflight_are_required(owner, monkeypatch):
     ({"arm_status": "Unknown"}, "vehicle_flight_state_unavailable"),
     ({"landed_state": None}, "vehicle_flight_state_unavailable"),
 ])
-def test_native_start_requires_fresh_airborne_vehicle(owner, monkeypatch, flight, reason):
+def test_native_start_waits_for_readiness_but_requires_fresh_flight_state(owner, monkeypatch, flight, reason):
     owner.command_test.update(connected=True, autopilot_uid="42")
     owner.telemetry_test.update(connected=True, fresh=True, autopilot_uid="42", system_id=7, component_id=1)
     owner.app_controller.tracking_started = True
@@ -328,7 +328,7 @@ def test_native_start_requires_fresh_airborne_vehicle(owner, monkeypatch, flight
                         lambda _: {"ready": True, "issues": []})
 
     snapshot = following_snapshot(owner, owner.principal_test)
-    assert not snapshot["start_allowed"]
+    assert snapshot["start_allowed"] is (reason in {"vehicle_not_armed", "vehicle_not_airborne"})
     assert reason in snapshot["start_reason_codes"]
 
 
@@ -474,6 +474,25 @@ def start_body(snapshot):
         profile_generation=snapshot["profile_generation"],
         native_context={"binding_mode": "vehicle", "guard": snapshot["guard"]},
     )
+
+
+@pytest.mark.parametrize('code,flight,tracking', [
+    ('vehicle_not_armed', {'arm_status': 'Disarmed'}, True),
+    ('vehicle_not_airborne', {'landed_state': 'MAV_LANDED_STATE_ON_GROUND'}, True),
+    ('target_not_tracking', {}, False),
+])
+def test_readiness_wait_admits_request_but_never_authorizes_commands(owner, monkeypatch, code, flight, tracking):
+    from classes.api_v1_native_following import _check_start
+    from classes.api_v1_native_targets import NativeTargetError
+    ready_owner(owner, monkeypatch)
+    owner.flight_test.update(flight)
+    owner.app_controller.tracking_started = tracking
+    body = start_body(following_snapshot(owner, owner.principal_test))
+    _check_start(owner, body, owner.principal_test, 'before_request')
+    with pytest.raises(NativeTargetError) as error:
+        _check_start(owner, body, owner.principal_test, 'before_start')
+    assert error.value.code == code
+    owner.app_controller.px4_interface.connect.assert_not_called()
 
 
 def test_start_guard_distinguishes_late_same_aircraft_from_stale_data_and_reconnect(owner, monkeypatch):

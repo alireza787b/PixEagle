@@ -67,12 +67,12 @@ async def get_follower_profiles(handler: Any) -> JSONResponse:
 async def get_current_follower_profile(handler: Any) -> JSONResponse:
     """Get current follower profile information."""
     try:
-        has_active_follower = _has_active_follower(handler)
+        follower = getattr(handler.app_controller, "follower", None)
+        has_active_follower = follower is not None and handler.app_controller.following_active
         configured_mode = _get_persisted_follower_mode(handler)
         runtime_mode = str(Parameters.FOLLOWER_MODE)
 
         if has_active_follower:
-            follower = handler.app_controller.follower
             profile_info = {
                 "status": "engaged",
                 "active": True,

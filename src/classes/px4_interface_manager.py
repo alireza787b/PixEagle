@@ -505,8 +505,8 @@ class PX4InterfaceManager:
             hardware = identification.hardware_uid
             hardware = hardware if isinstance(hardware, str) and hardware else None
         except Exception:
-            uid, hardware = None, None
-        if generation != self._connection_generation or not self.active_mode:
+            return
+        if uid is None or generation != self._connection_generation or not self.active_mode:
             return
         previous = self._aircraft_identity
         if previous is None or previous["autopilot_uid"] != uid:
@@ -541,15 +541,14 @@ class PX4InterfaceManager:
         return binding
 
     def get_aircraft_kind(self) -> AircraftKind:
-        """Use fresh observed MAV_TYPE from the verified aircraft, never config."""
+        """Use observed MAV_TYPE from the matching aircraft; live readiness is checked separately."""
         manager = getattr(self, "mavlink_data_manager", None)
         if manager is None and self.app_controller is not None:
             manager = getattr(self.app_controller, "mavlink_data_manager", None)
         getter = getattr(manager, "get_flight_state", None)
         state = getter() if callable(getter) else {}
         identity = self.get_aircraft_identity()
-        if (not isinstance(state, dict) or state.get("fresh") is not True
-                or not identity.get("connected") or not identity.get("autopilot_uid")
+        if (not isinstance(state, dict) or not identity.get("connected") or not identity.get("autopilot_uid")
                 or state.get("autopilot_uid") != identity.get("autopilot_uid")):
             return AircraftKind.UNKNOWN
         try:

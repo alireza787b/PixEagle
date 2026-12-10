@@ -50,6 +50,15 @@ commands. The flight-loop watchdog advances the original budget and refreshes
 bounded intents if capture or inference stalls. Retargeting does not switch the
 tracker implementation or follower.
 
+The watchdog and image receipt check use the command owner's configured
+`Setpoint.OFFBOARD_COMMAND_TTL_S`, without a separate fixed tracker timeout.
+Choose this existing budget for the board's measured processing latency.
+`MAVLink.MAVLINK_STALE_TIMEOUT_S` separately covers telemetry delivery and must
+exceed the observed heartbeat interval plus polling delay; slow SITL can deliver
+heartbeats less often in wall time. Neither repeated HTTP reads nor a remembered
+aircraft type refreshes a live measurement. Aircraft type remains identity
+metadata; live flight readiness is checked before command release.
+
 ## Default And Qualification Boundary
 
 The global default is `immediate_handoff`. Fresh configurations give both

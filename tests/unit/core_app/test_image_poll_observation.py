@@ -114,7 +114,7 @@ def test_command_freshness_does_not_qualify_other_cached_or_prediction_outputs(i
     elif change == 'prediction':
         candidate.raw_data = {'usable_for_following': False, 'prediction_only': True}
     else:
-        o.clock[0] = 100.251
+        o.clock[0] = o.stamp.captured_at + o.ctrl.offboard_commander.command_ttl_s + .001
     result = o.ctrl._apply_command_freshness_contract(candidate)
     assert not result.tracking_active and result.image_measurement is None
 
@@ -141,7 +141,7 @@ def test_retained_readiness_does_not_survive_an_invalid_original_observation(ima
     o = image_owner
     o.video._get_async_capture_frame()
     if change == 'age':
-        o.clock[0] = 100.251
+        o.clock[0] = o.stamp.captured_at + o.ctrl.offboard_commander.command_ttl_s + .001
     elif change == 'future':
         o.clock[0] = 99.99
     elif change == 'source':

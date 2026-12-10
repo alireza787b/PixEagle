@@ -27,6 +27,7 @@ from classes.airspeed_readiness import evaluate_following_start_airspeed
 from classes.native_guidance import NativeGuidanceError, NativeStartContext
 from classes.mavlink_guidance_source import MavlinkStartContext
 from classes.parameters import Parameters
+from classes.following_readiness import START_WAIT_REASONS
 from classes.runtime_identity import INSTANCE_ID, RUNTIME_ID
 from classes.api_v1_following_controls import session_control_snapshot
 from classes.sih_replay import isolated_sih_replay_authorized
@@ -220,7 +221,7 @@ def following_snapshot(owner, principal, *, client_control_contract_version: int
         last_handoff=getattr(owner.app_controller, "_last_following_handoff", None),
         target_mode=mode,
         target_status=target["target_status"], profiles=profiles,
-        start_allowed=not reasons, start_reason_codes=list(dict.fromkeys(reasons)),
+        start_allowed=not any(reason not in START_WAIT_REASONS for reason in reasons), start_reason_codes=list(dict.fromkeys(reasons)),
         stop_allowed=(execution_mode == "PX4" and
                       (stop_identity_available or
                        (bool(getattr(owner.app_controller, "_native_follow_start_attempt_id", None)) and
@@ -303,8 +304,11 @@ def _check_start(owner, request, principal, stage, *, start_context=_START_CONTE
         raise NativeTargetError("native_follow_context_stale", "Target, aircraft or video changed. Refresh following status.")
     if request.profile_generation != snapshot["profile_generation"] or request.profile_mode != snapshot["configured_mode"]:
         raise NativeTargetError("native_follow_profile_stale", "Follower choice changed. Refresh following status.")
-    if not snapshot["start_allowed"]:
-        reason = snapshot["start_reason_codes"][0]
+    reasons = snapshot["start_reason_codes"]
+    if stage in {"before_request", "after_native_refresh"}:
+        reasons = [reason for reason in reasons if reason not in START_WAIT_REASONS]
+    if reasons:
+        reason = reasons[0]
         raise NativeTargetError(reason, f"Following is not ready ({reason}).")
     if start_context is _START_CONTEXT_UNCAPTURED:
         if snapshot["guard"].get("start_context_id") is None:

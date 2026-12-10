@@ -246,7 +246,8 @@ def test_operator_retarget_expires_without_new_target_even_in_immediate_mode():
 
 
 @pytest.mark.asyncio
-async def test_continuity_watchdog_dispatches_loss_only_when_updates_stop(monkeypatch):
+@pytest.mark.parametrize('command_ttl_s', [.2, .5, 1.])
+async def test_continuity_watchdog_dispatches_loss_only_when_command_budget_expires(monkeypatch, command_ttl_s):
     controller = object.__new__(AppController)
     controller.following_active = True
     controller._tracking_session_generation = 8
@@ -255,11 +256,12 @@ async def test_continuity_watchdog_dispatches_loss_only_when_updates_stop(monkey
     )
     controller._create_unusable_tracker_output = lambda **kwargs: kwargs
     controller._dispatch_tracker_output_on_flight_loop = AsyncMock()
+    controller.offboard_commander = SimpleNamespace(command_ttl_s=command_ttl_s)
     monkeypatch.setattr("classes.app_controller.time.monotonic", lambda: 2.0)
-    controller._last_continuity_dispatch_at = 1.9
+    controller._last_continuity_dispatch_at = 2.0 - command_ttl_s * .9
     await controller._refresh_continuity_if_stalled()
     controller._dispatch_tracker_output_on_flight_loop.assert_not_awaited()
-    controller._last_continuity_dispatch_at = 1.0
+    controller._last_continuity_dispatch_at = 2.0 - command_ttl_s * 1.1
     await controller._refresh_continuity_if_stalled()
     controller._dispatch_tracker_output_on_flight_loop.assert_awaited_once_with(
         {"reason": "tracker_update_stalled"}, expected_session_epoch=8

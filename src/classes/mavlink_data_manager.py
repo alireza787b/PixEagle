@@ -204,7 +204,7 @@ class MavlinkDataManager:
                 "flight_mode": self.data.get("flight_mode") if fresh else None,
                 "flight_mode_observed_at_monotonic_s": (
                     self._aircraft_identity.heartbeat_observed_at_monotonic_s if fresh else None),
-                "aircraft_kind": self._aircraft_identity.aircraft_kind.value if fresh else "unknown",
+                "aircraft_kind": self._aircraft_identity.aircraft_kind.value,
                 "phase_observation": self._aircraft_identity.phase_snapshot(connected=fresh),
                 "offboard_exit_observed_at_monotonic_s": getattr(self, '_offboard_exit_observed_at', None),
             }
