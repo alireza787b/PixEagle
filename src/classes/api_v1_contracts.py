@@ -7,7 +7,9 @@ from typing import Any, Dict, List, Literal, Optional, Tuple
 from fastapi import status
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, model_validator
 
-from classes.mds_camera_integration import CameraConsentDecision, CameraConsentStatus, CameraPreviewContext
+from classes.mds_camera_integration import (
+    CameraConsentDecision, CameraConsentStatus, CameraJpegClientConfig, CameraPreviewContext,
+)
 from classes.runtime_logging import RUNTIME_LOG_CLAIM_BOUNDARY
 from classes.tracker_output import TrackerDataType
 from classes.tracker_runtime_status import TRACKER_RUNTIME_CLAIM_BOUNDARY
@@ -1608,6 +1610,9 @@ class APIStreamingClientConfigResponse(BaseModel):
     timestamp: float
 
 
+StreamingClientConfigResponse = APIStreamingClientConfigResponse | CameraJpegClientConfig
+
+
 class APIStreamingMediaHealthResponse(BaseModel):
     """Typed media transport health for API/MCP/dashboard consumers."""
 
@@ -2106,6 +2111,10 @@ STREAMING_MEDIA_HEALTH_ERROR_RESPONSES = {
     },
 }
 STREAMING_CLIENT_CONFIG_ERROR_RESPONSES = {
+    status.HTTP_409_CONFLICT: {
+        "model": APIErrorResponse,
+        "description": "The paired JPEG camera source is unavailable.",
+    },
     status.HTTP_500_INTERNAL_SERVER_ERROR: {
         "model": APIErrorResponse,
         "description": "Streaming browser client configuration could not be evaluated.",

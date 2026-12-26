@@ -131,16 +131,20 @@ class CameraPairingStore:
                 if state.pending != proposal:
                     raise CameraPairingConflict("This camera proposal has changed")
                 return self._status(state, proposal.operation_id)
-            if (state.revision != proposal.expected_revision or
-                    (state.pending is not None and state.pending.expires_at > now)):
-                raise CameraPairingConflict("Review the current camera approval")
             if (not now < proposal.expires_at <= now + _MAX_PENDING_SECONDS
                     or not proposal.expires_at < proposal.preview_expires_at <= now + _MAX_PREVIEW_SECONDS):
                 raise CameraPairingConflict("This camera proposal is outside its validity window")
+            if proposal.kind == "rotate" and state.grant is None:
+                # The station can still hold its previous revision after local state loss.
+                return {"operation_id": str(proposal.operation_id), "state": "approval_required",
+                        "revision": state.revision}
+            if (state.revision != proposal.expected_revision or
+                    (state.pending is not None and state.pending.expires_at > now)):
+                raise CameraPairingConflict("Review the current camera approval")
             if proposal.kind == "connect":
                 if state.grant is not None and state.grant.proposal.preview_expires_at > now:
                     raise CameraPairingConflict("Disconnect the previous station before approving another")
-            elif state.grant is None or state.grant.proposal.binding != proposal.binding:
+            elif state.grant.proposal.binding != proposal.binding:
                 raise CameraPairingConflict("Reapprove this station before replacing the video credential")
             state = self._save(state, pending=proposal)
             return self._status(state, proposal.operation_id)
@@ -207,7 +211,7 @@ class CameraPairingStore:
                            last_operation_id=operation_id, last_outcome=outcome, last_pairing_id=pairing_id)
         return self._status(state, operation_id)
 
-    def authenticate(self, bearer: str) -> CameraProposal | None:
+    def authenticate(self, bearer: str, *, committed_only=False) -> CameraProposal | None:
         if not _PREVIEW.fullmatch(bearer):
             return None
         digest = hashlib.sha256(bearer.encode("ascii")).hexdigest()
@@ -220,7 +224,16 @@ class CameraPairingStore:
             if current.preview_expires_at > now and hmac.compare_digest(current.verifier, digest):
                 return current
             pending = state.pending
-            if (pending is not None and pending.kind == "rotate" and pending.expires_at > now
+            if (not committed_only and pending is not None and pending.kind == "rotate" and pending.expires_at > now
                     and pending.binding == current.binding and hmac.compare_digest(pending.verifier, digest)):
                 return pending
+            return None
+
+    def media_proposal(self, generation: str) -> CameraProposal | None:
+        with self.lock:
+            grant = self._load().grant
+            if grant is not None:
+                proposal = grant.proposal
+                if str(proposal.operation_id) == generation and proposal.preview_expires_at > self.clock():
+                    return proposal
             return None

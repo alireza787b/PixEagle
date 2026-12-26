@@ -2723,7 +2723,7 @@ def test_api_v1_streaming_client_config_route_has_typed_api_metadata():
     route = _route_metadata(API_V1_STREAMING_CLIENT_CONFIG_PATH)
 
     assert route["operation_id"] == "get_streaming_client_config"
-    assert route["response_model"] == "APIStreamingClientConfigResponse"
+    assert route["response_model"] == "StreamingClientConfigResponse"
     assert route["responses"] == "STREAMING_CLIENT_CONFIG_ERROR_RESPONSES"
     assert route["tags"] == ["streams"]
     assert route["status_code"] is None

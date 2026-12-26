@@ -24,6 +24,7 @@ class APIPrincipalKind(str, Enum):
     LOCAL_COMPAT = "local_compat"
     SESSION = "session"
     BEARER = "bearer"
+    CAMERA_PREVIEW = "camera_preview"
 
 
 class APIAuditPolicy(str, Enum):
@@ -74,6 +75,8 @@ SYSTEM_ADMIN = "system:admin"
 SITL_INJECT = "sitl:inject"
 DEBUG_READ = "debug:read"
 RUNTIME_REPORT = "runtime:report"
+
+CAMERA_PREVIEW_SCOPES = frozenset({STATUS_READ, TELEMETRY_READ, MEDIA_READ})
 
 ALL_API_SCOPES = frozenset(
     {
@@ -203,6 +206,8 @@ class APIPrincipal:
                 raise ValueError("Session ID must not be empty")
             return
 
+        if normalized_kind == APIPrincipalKind.CAMERA_PREVIEW and normalized_scopes != CAMERA_PREVIEW_SCOPES:
+            raise ValueError("Camera preview requires the fixed read-only scope set")
         if normalized_role is not None:
             raise ValueError("Bearer principals cannot inherit a session role")
         if not normalized_credential_id:
@@ -271,6 +276,11 @@ class APIPrincipal:
             credential_id=normalized_token_id,
             scopes=normalized_scopes,
         )
+
+    @classmethod
+    def camera_preview(cls, *, station: str, generation: str) -> "APIPrincipal":
+        return cls(kind=APIPrincipalKind.CAMERA_PREVIEW, subject=station,
+                   credential_id=generation, scopes=CAMERA_PREVIEW_SCOPES)
 
 
 @dataclass(frozen=True)

@@ -85,13 +85,14 @@ def context_snapshot(owner, principal):
 async def integration_context(owner, request, *, connect=False):
     path = API_V1_INTEGRATION_CONNECTION_PATH if connect else API_V1_INTEGRATION_CONTEXT_PATH
     principal = getattr(request.state, "api_principal", None)
-    if principal is None or principal.kind not in (APIPrincipalKind.SESSION, APIPrincipalKind.BEARER):
+    direct = {APIPrincipalKind.SESSION, APIPrincipalKind.BEARER}
+    if principal is None or (principal.kind not in direct and (connect or principal.kind != APIPrincipalKind.CAMERA_PREVIEW)):
         return owner._api_v1_error_response(
             status_code=401, code="native_credentials_required",
             detail="Native integration requires a browser session or scoped bearer credential.", path=path,
         )
     try:
-        if not connect and (principal.credential_id or "").startswith("camera-preview:"):
+        if principal.kind == APIPrincipalKind.CAMERA_PREVIEW:
             context = CameraPreviewContext(instance_id=INSTANCE_ID, runtime_id=RUNTIME_ID)
             return JSONResponse(context.model_dump(mode="json"), headers={"Cache-Control": "no-store"})
         if connect:

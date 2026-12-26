@@ -13,7 +13,7 @@ from pydantic import Field, UUID4
 from classes.aircraft_role import _mds_installation, camera_instance_id
 from classes.api_exposure_policy import is_loopback_host
 from classes.mds_camera_pairing import CameraBinding, CameraPairingStore, CameraProposal, _Record
-from classes.runtime_identity import INSTANCE_ID
+from classes.runtime_identity import INSTANCE_ID, RUNTIME_ID
 
 
 PREVIEW_CAPABILITY = "camera.preview.v1"
@@ -45,6 +45,30 @@ class CameraPreviewContext(_Record):
     instance_id: UUID4
     runtime_id: UUID4
     capability: Literal["camera.preview.v1"] = PREVIEW_CAPABILITY
+
+
+class CameraJpegVideo(_Record):
+    stream_id: str = Field(strict=True, min_length=1, max_length=128)
+    stream_epoch: str = Field(strict=True, min_length=1, max_length=128)
+    source_epoch: str = Field(strict=True, min_length=1, max_length=128)
+
+
+class CameraJpegClientConfig(_Record):
+    capability: Literal["camera.jpeg.v1"] = "camera.jpeg.v1"
+    instance_id: UUID4
+    runtime_id: UUID4
+    video: CameraJpegVideo
+
+
+def jpeg_video_identity(publisher, *, prefer_osd):
+    """Project the source identity from the same atomic publisher snapshot."""
+    snapshot = publisher.video_context(prefer_osd=prefer_osd)
+    return CameraJpegVideo(**{field: snapshot.get(field) for field in CameraJpegVideo.model_fields})
+
+
+def jpeg_client_config(publisher, *, prefer_osd):
+    return CameraJpegClientConfig(instance_id=INSTANCE_ID, runtime_id=RUNTIME_ID,
+                                  video=jpeg_video_identity(publisher, prefer_osd=prefer_osd))
 
 
 class CameraIntegration:
@@ -116,13 +140,23 @@ class CameraIntegration:
                                      expected_revision=request["expected_revision"])
         raise ValueError("Unsupported camera pairing operation")
 
-    def authenticate(self, bearer: str, host: str | None) -> CameraProposal | None:
+    def authenticate(self, bearer: str, host: str | None, *, committed_only=False) -> CameraProposal | None:
         if host != self.authority:
             return None
         try:
-            proposal = self.store.authenticate(bearer)
+            proposal = self.store.authenticate(bearer, committed_only=committed_only)
             if proposal is not None:
                 self._require_binding(proposal.binding)
             return proposal
         except (OSError, ValueError):
             return None
+
+    def media_generation_is_active(self, generation: str, station: str) -> bool:
+        try:
+            proposal = self.store.media_proposal(generation)
+            if proposal is None or str(proposal.binding.station_id) != station:
+                return False
+            self._require_binding(proposal.binding)
+            return True
+        except (OSError, ValueError):
+            return False

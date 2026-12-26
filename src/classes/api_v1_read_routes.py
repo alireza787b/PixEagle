@@ -8,6 +8,7 @@ from fastapi import status
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
+from classes.api_security_types import APIPrincipalKind
 from classes.api_v1_actions import get_system_restart_availability
 from classes.api_v1_paths import (
     API_V1_FOLLOWING_STATUS_PATH,
@@ -28,6 +29,8 @@ from classes.api_v1_streams import (
     get_streaming_media_health_snapshot,
 )
 from classes.api_v1_telemetry import get_telemetry_health_snapshot
+from classes.mds_camera_integration import jpeg_client_config
+from classes.parameters import Parameters
 
 
 def _log_route_error(owner: Any, route_name: str, error: Exception) -> None:
@@ -141,8 +144,25 @@ async def get_streaming_media_health(owner: Any) -> Any:
         )
 
 
-async def get_streaming_client_config(owner: Any) -> Any:
+async def get_streaming_client_config(owner: Any, request: Any) -> Any:
     """Return no-store browser media configuration to authorized clients."""
+    principal = getattr(request.state, "api_principal", None)
+    if principal is not None and principal.kind == APIPrincipalKind.CAMERA_PREVIEW:
+        if not await run_in_threadpool(owner._media_principal_is_active, principal):
+            return owner._api_v1_error_response(
+                status_code=401, code="invalid_camera_preview_credential", detail="Camera access expired or was revoked.",
+                path=API_V1_STREAMING_CLIENT_CONFIG_PATH,
+            )
+        try:
+            if not getattr(Parameters, "ENABLE_STREAMING", True):
+                raise ValueError("Streaming is disabled")
+            payload = jpeg_client_config(owner.frame_publisher, prefer_osd=Parameters.STREAM_PROCESSED_OSD)
+        except ValueError:
+            return owner._api_v1_error_response(
+                status_code=409, code="camera_source_unavailable", detail="Camera source is unavailable.",
+                path=API_V1_STREAMING_CLIENT_CONFIG_PATH,
+            )
+        return JSONResponse(content=payload.model_dump(mode="json"), headers={"Cache-Control": "no-store"})
     try:
         payload = APIStreamingClientConfigResponse(
             **get_streaming_client_config_snapshot(owner)

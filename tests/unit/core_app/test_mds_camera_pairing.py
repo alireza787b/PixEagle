@@ -73,8 +73,31 @@ def test_decline_and_revoke_win_over_delayed_operations(pairing):
     assert store.authenticate(rotating_token) is None
     with pytest.raises(CameraPairingConflict):
         store.confirm_rotation(rotation.operation_id)
-    with pytest.raises(CameraPairingConflict):
-        store.stage(rotation)
+    assert store.stage(rotation) == {
+        "operation_id": str(rotation.operation_id), "state": "approval_required", "revision": revoked["revision"],
+    }
+
+
+def test_missing_local_grant_requests_approval_without_writing(pairing):
+    store, _, _, request = pairing
+    proposal, bearer = request(kind="rotate", revision=7)
+    receipt = {"operation_id": str(proposal.operation_id), "state": "approval_required", "revision": 0}
+    assert store.stage(proposal) == store.stage(proposal) == receipt
+    assert not store.path.exists()
+    assert store.authenticate(bearer) is None
+
+
+def test_retained_approval_still_allows_rotation_after_preview_expiry(pairing):
+    store, now, _, request = pairing
+    approved, old = request()
+    store.stage(approved)
+    store.approve(approved.operation_id, administrator="local-admin", accept=True)
+    now[0] = approved.preview_expires_at
+    rotation, new = request(kind="rotate", revision=1)
+    assert store.stage(rotation)["state"] == "pending"
+    assert store.authenticate(old) is None
+    assert store.authenticate(new) == rotation
+    assert store.authenticate(new, committed_only=True) is None
 
 
 def test_rotation_requires_current_binding_and_has_bounded_overlap(pairing):
@@ -131,7 +154,10 @@ def test_preview_bearer_is_rejected_on_every_non_context_surface(pairing):
     store.stage(proposal)
     store.approve(proposal.operation_id, administrator="local-admin", accept=True)
     runtime = APIAuthRuntime(mode="local_compat", camera_preview=SimpleNamespace(
-        authenticate=lambda bearer, host: store.authenticate(bearer) if host == "camera.test" else None,
+        origin="https://camera.test",
+        authenticate=lambda bearer, host, **options: (
+            store.authenticate(bearer, **options) if host == "camera.test" else None
+        ),
     ))
     exposure = APIExposurePolicy("127.0.0.1", "trusted_lan_legacy", ("https://camera.test",), ("camera.test",))
     options = dict(runtime=runtime, headers={"Authorization": "Bearer " + token},

@@ -15,9 +15,10 @@ import hashlib
 from typing import Any, Dict, Literal, Optional, Set, Tuple, List
 from collections import deque
 from dataclasses import dataclass, replace
+from functools import partial
 import json
 from classes.parameters import Parameters
-from classes.mds_camera_integration import CameraConsentRequest, CameraIntegration
+from classes.mds_camera_integration import CameraConsentRequest, CameraIntegration, jpeg_video_identity
 from classes.mds_camera_local import CameraLocalError, serve as serve_camera_pairing
 from classes.config_service import ConfigService
 import uvicorn
@@ -161,6 +162,7 @@ from classes.api_legacy_media_routes import (
     get_streaming_stats as dispatch_get_streaming_stats,
     get_streaming_status as dispatch_get_streaming_status,
     get_video_health as dispatch_get_video_health,
+    receive_preview_message,
     reconnect_video as dispatch_reconnect_video,
     video_feed as dispatch_video_feed,
     video_feed_websocket_optimized as dispatch_video_feed_websocket_optimized,
@@ -352,7 +354,7 @@ from classes.api_v1_contracts import (
     APISystemRuntimeMetadata,
     APISystemUpdateStatus,
     APIStreamingConfigSummary,
-    APIStreamingClientConfigResponse,
+    StreamingClientConfigResponse,
     APIStreamingClientIceServer,
     APIStreamingClientTransports,
     APIStreamingFrameHealth,
@@ -852,6 +854,7 @@ class FastAPIHandler:
                 host_header=request.headers.get("host"),
                 exposure_policy=self.exposure_policy,
                 query_params=request.query_params,
+                query_string=getattr(request.url, "query", ""),
             )
             if not self._record_http_auth_audit(request, auth_result):
                 return self._security_audit_unavailable_response(request_path)
@@ -1032,11 +1035,18 @@ class FastAPIHandler:
         self.app.get("/api/system/config")(self.get_frontend_config)
 
     def _media_principal_is_active(self, principal: Optional[APIPrincipal]) -> bool:
-        """Return whether a long-lived media client's browser session is active."""
-        if principal is None or principal.kind != APIPrincipalKind.SESSION:
+        """Check either revocable credential type used by long-lived media."""
+        if principal is None:
             return True
         runtime = getattr(self, "api_auth_runtime", None)
-        return bool(runtime and runtime.principal_session_is_active(principal))
+        if principal.kind == APIPrincipalKind.CAMERA_PREVIEW:
+            integration = getattr(runtime, "camera_preview", None)
+            return integration is not None and integration.media_generation_is_active(
+                principal.credential_id, principal.subject,
+            )
+        if principal.kind == APIPrincipalKind.SESSION:
+            return bool(runtime and runtime.principal_session_is_active(principal))
+        return True
 
     def _record_media_session_revoked(
         self,
@@ -1045,12 +1055,13 @@ class FastAPIHandler:
         transport: str,
         path: str,
     ) -> None:
-        if principal is None or principal.kind != APIPrincipalKind.SESSION:
+        if principal is None or principal.kind not in (APIPrincipalKind.SESSION, APIPrincipalKind.CAMERA_PREVIEW):
             return
         self._record_security_audit_event(
             event_type="api.media.session",
             outcome="denied",
-            reason="session_expired_or_revoked",
+            reason="camera_preview_expired_or_revoked" if principal.kind == APIPrincipalKind.CAMERA_PREVIEW
+            else "session_expired_or_revoked",
             transport=transport,
             method="GET" if transport == "http" else "WEBSOCKET",
             path=path,
@@ -1122,7 +1133,7 @@ class FastAPIHandler:
 
         try:
             release_selection = getattr(self.frame_publisher, "unpin_selection_client", None)
-            if release_selection is not None:
+            if release_selection is not None and client.preview_source is None:
                 release_selection(client_id)
             self.frame_publisher.unregister_client()
         except Exception as exc:
@@ -1156,6 +1167,14 @@ class FastAPIHandler:
 
     async def _ws_send_frames(self, websocket: WebSocket, client: ClientConnection):
         """Send the newest frame without building a reliable-transport backlog."""
+        preview = client.preview_source is not None
+        if preview:
+            try:
+                await asyncio.wait_for(client.frame_ack_event.wait(), timeout=client.frame_ack_timeout_seconds)
+            except asyncio.TimeoutError:
+                await self._close_video_socket(websocket, code=1008, reason="Camera preview negotiation is required")
+                return
+            client.frame_ack_event.clear()
         next_send_at = time.monotonic()
         last_frame_id = None
         if Parameters.ENABLE_ADAPTIVE_QUALITY:
@@ -1166,7 +1185,7 @@ class FastAPIHandler:
                 client.delivery_scale = policy["resolution_scale"]
         consecutive_errors = 0
 
-        while not self.is_shutting_down:
+        while not self.is_shutting_down and not client.preview_closed:
             while (
                 client.latest_frame_ack_enabled
                 and client.frame_in_flight_id is not None
@@ -1194,6 +1213,10 @@ class FastAPIHandler:
             if stamped is None:
                 await asyncio.sleep(0.01)
                 continue
+            if preview and (not isinstance(stamped, StampedFrame) or stamped.capture.state != "fresh"
+                            or stamped.capture.capture_id is None or stamped.capture.captured_at is None):
+                await asyncio.sleep(0.01)
+                continue
 
             # Skip identical frames
             source_key = getattr(stamped, "cache_identity", stamped.frame_id)
@@ -1204,14 +1227,15 @@ class FastAPIHandler:
 
             if isinstance(stamped, StampedFrame) and client.adaptive_dimensions:
                 loop = asyncio.get_running_loop()
+                resize = self.frame_publisher.delivery_variant
+                if preview:
+                    resize = partial(resize, retain_selection=False)
                 stamped = await loop.run_in_executor(
-                    self.stream_optimizer.encoder_pool, self.frame_publisher.delivery_variant,
-                    stamped, client.delivery_scale)
+                    self.stream_optimizer.encoder_pool, resize, stamped, client.delivery_scale)
                 frame_key = stamped.cache_identity
 
-            selection_pinned = (
-                self.frame_publisher.pin_selection_delivery(stamped, client.id)
-                if isinstance(stamped, StampedFrame) else True
+            selection_pinned = not preview and (
+                not isinstance(stamped, StampedFrame) or self.frame_publisher.pin_selection_delivery(stamped, client.id)
             )
             pair_started = False
             try:
@@ -1299,11 +1323,18 @@ class FastAPIHandler:
     async def _ws_send_frame_pair(self, websocket, client, message, frame_bytes, *,
                                   stamped=None, selection_pinned=True):
         async with client.send_lock:
+            if client.preview_closed:
+                return False
             if isinstance(stamped, StampedFrame):
                 if not self.frame_publisher.is_current(stamped):
                     return False
-                message["provenance"] = stamped.provenance()
-                if selection_pinned and stamped.selection_geometry is not None:
+                provenance = stamped.provenance()
+                if client.preview_source is not None and any(
+                    provenance[field] != expected for field, expected in client.preview_source.model_dump().items()
+                ):
+                    return False
+                message["provenance"] = provenance
+                if client.preview_source is None and selection_pinned and stamped.selection_geometry is not None:
                     message["selection_geometry"] = dict(stamped.selection_geometry)
                 message["frame_age_ms"] = round(message["provenance"]["publication_age_ms"], 1)
             if client.latest_frame_ack_enabled and client.delivery_token is not None:
@@ -1365,9 +1396,17 @@ class FastAPIHandler:
 
     async def _ws_receive_messages(self, websocket: WebSocket, client: ClientConnection):
         """Handle incoming WebSocket messages."""
+        preview = client.preview_source is not None
         try:
             while not self.is_shutting_down:
-                message = await websocket.receive_json()
+                if preview:
+                    message = await receive_preview_message(websocket, client)
+                    if message is None:
+                        client.preview_closed = True
+                        await self._close_video_socket(websocket, code=1008, reason="Invalid camera preview message")
+                        return
+                else:
+                    message = await websocket.receive_json()
                 received_at = time.monotonic()
 
                 msg_type = message.get('type')
@@ -1379,6 +1418,8 @@ class FastAPIHandler:
                     )
                     if client.latest_frame_ack_enabled:
                         client.accept_delivery_token(message.get("delivery_token"))
+                        if preview:
+                            client.frame_ack_event.set()
                     else:
                         client.delivery_token = None
                         client.frame_in_flight_id = None
@@ -1436,13 +1477,17 @@ class FastAPIHandler:
         websocket: WebSocket,
         client: ClientConnection,
     ) -> None:
-        """Close a media WebSocket after browser-session logout or expiry."""
+        """Close a media WebSocket after its session or camera authority ends."""
         principal = client.principal
-        if principal is None or principal.kind != APIPrincipalKind.SESSION:
+        if principal is None or principal.kind not in (APIPrincipalKind.SESSION, APIPrincipalKind.CAMERA_PREVIEW):
             await asyncio.Future()
             return
+        preview = principal.kind == APIPrincipalKind.CAMERA_PREVIEW
         while not self.is_shutting_down:
-            if not self._media_principal_is_active(principal):
+            active = (await asyncio.to_thread(self._media_principal_is_active, principal) if preview
+                      else self._media_principal_is_active(principal))
+            if not active:
+                client.preview_closed = preview
                 self._record_media_session_revoked(
                     principal=principal,
                     transport="websocket",
@@ -1450,9 +1495,18 @@ class FastAPIHandler:
                 )
                 await websocket.close(
                     code=1008,
-                    reason="Browser session expired or revoked",
+                    reason="Camera access expired or was revoked" if preview else "Browser session expired or revoked",
                 )
                 return
+            if preview:
+                try:
+                    current_source = jpeg_video_identity(self.frame_publisher, prefer_osd=Parameters.STREAM_PROCESSED_OSD)
+                except ValueError:
+                    current_source = None
+                if current_source != client.preview_source or not getattr(Parameters, "ENABLE_STREAMING", True):
+                    client.preview_closed = True
+                    await self._close_video_socket(websocket, code=1008, reason="Camera source changed")
+                    return
             await asyncio.sleep(0.25)
 
     async def _heartbeat_task(self):
@@ -2248,8 +2302,8 @@ class FastAPIHandler:
     async def get_streaming_media_health(self):
         return await dispatch_get_streaming_media_health(self)
 
-    async def get_streaming_client_config(self):
-        return await dispatch_get_streaming_client_config(self)
+    async def get_streaming_client_config(self, http_request: Request):
+        return await dispatch_get_streaming_client_config(self, http_request)
 
     async def get_tracking_runtime_status(self):
         return await dispatch_get_tracking_runtime_status(self)

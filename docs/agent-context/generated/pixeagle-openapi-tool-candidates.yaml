@@ -5,11 +5,11 @@ source:
   primary_file: src/classes/fastapi_handler.py
   files:
   - file: src/classes/fastapi_handler.py
-    sha256: cf8eb24f47edbec7ce994816dca914eab37ba1c0ff1bfe8b95193b06469a66e4
+    sha256: d820f121891d1908a3926022dbaf995facd1cbb9501d372a13f4027e4731a1ef
   - file: src/classes/fastapi_api_v1_routes.py
-    sha256: 828a98213370ee7c6feca70c1435277541b138d6ebb626ebe03d9b85e789dd8c
+    sha256: 658b24285abc9baedd29b9c1622d8c3374f346ab60047cbb6795a2ff28e72988
   - file: src/classes/api_v1_contracts.py
-    sha256: 051dae6192fbb40722f08430b62e871e958b2fa7fd44eb325bf1aefede90c399
+    sha256: 9d85471371fd5eff483a913c573e138b6f888b73bc823299e6cb6188f9549cac
   - file: src/classes/api_v1_paths.py
     sha256: 3518b9fc0bc14c090971001235593acf5f60516b897cb9a6748ecffc367ad52e
   - file: src/classes/api_v1_actions.py
@@ -29,7 +29,7 @@ source:
   - file: src/classes/api_legacy_gstreamer_routes.py
     sha256: 91bcb535e8d380a3aa1b7097b2c70ddf739ae2359e9ccc69f39698d74c6c44d1
   - file: src/classes/api_legacy_media_routes.py
-    sha256: 596ea7e4fbe2d0f61b436203fc81a350c486ebf1cb38a30b104fba38a3e2444a
+    sha256: f8bb8b274658a3deb53e22397ba122707b7337cc389f6293f58fe715dc2bb2d1
   - file: src/classes/api_legacy_model_routes.py
     sha256: df332e321c68e4858aac135ed4797b8c40a62145749cc0980a7622adefefd55f
   - file: src/classes/api_legacy_osd_routes.py
@@ -43,9 +43,9 @@ source:
   - file: src/classes/webrtc_manager.py
     sha256: 8a286be752813c5720f53792acf2aea1702882f62d0dfb649621230d6fa359b8
   - file: src/classes/api_v1_read_routes.py
-    sha256: 862b25182da1d18e112e8c5dd3090cc2750462cb41dff66dd35aa961a29d8d3a
+    sha256: 79e7deae1b14a15336c706a56dcd0c75ba4ad1684127e8a60e55e6d7c1006be2
   - file: src/classes/api_v1_integration.py
-    sha256: 8b5fb642b7dc5d99765c46adafe7519d7524a6b26f17ae24aa92b1ac86cc2a62
+    sha256: 3909ab3aa20f5a586378067ac9065e9946733e915818a2fc8d1b648c6b4cd65f
   - file: src/classes/api_v1_native_targets.py
     sha256: 3991b5594b82ec53047126467e58f7ee85f90a811369598cac6107f6aadb1d70
   - file: src/classes/api_v1_following_controls.py
@@ -79,11 +79,11 @@ source:
   - file: src/classes/api_exposure_policy.py
     sha256: 93b73a88b924fc0be8dc7c91d7837e0ff65aa87381e4a0d9b03d338bb6ce8868
   - file: src/classes/api_auth_runtime.py
-    sha256: 5643fca16f9519982a7072fe2c4e5a8334a31855434df72864f95c3585a2a606
+    sha256: b3464ed2fe37877aeb63e1dc4f9f85d77e4c3cdce6b3c0e306fa4fb8fde9229a
   - file: src/classes/api_security_audit.py
     sha256: 65707d929bec29066947f538511e7141bf210edeaf8ed2fa5f95223f127e6178
   - file: src/classes/api_security_types.py
-    sha256: 5e3f2cc9b8c59c46ebbd297ca30a8b76ac0592ab873c36d1c2c7e70be0ab9a3c
+    sha256: bcaeaa0c5898c9994259a7d5004d2bbdb1076c49ed4becab0951c0ab48bdc1e9
   - file: src/classes/api_security_policy.py
     sha256: 9a3c78bb14f1cbbd799ef96e118546c7e69c9ea6dd1c50ed23c0cb5ee4e5679d
 generated_from:
@@ -3864,7 +3864,7 @@ candidates:
   operation_id: get_streaming_client_config
   tags:
   - streams
-  response_model: APIStreamingClientConfigResponse
+  response_model: StreamingClientConfigResponse
   request_model: null
   responses: STREAMING_CLIENT_CONFIG_ERROR_RESPONSES
   status_code: null

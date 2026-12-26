@@ -21,7 +21,7 @@ from urllib.parse import parse_qs
 
 from classes.api_exposure_policy import APIExposurePolicy, is_loopback_host
 from classes.api_security_policy import resolve_route_security_policy
-from classes.api_v1_paths import API_V1_INTEGRATION_CONTEXT_PATH
+from classes.api_v1_paths import API_V1_INTEGRATION_CONTEXT_PATH, API_V1_STREAMING_CLIENT_CONFIG_PATH
 from classes.api_security_types import (
     APIAccessMode,
     APIAuditPolicy,
@@ -946,6 +946,7 @@ def authorize_http_request(
     host_header: Optional[str],
     exposure_policy: APIExposurePolicy,
     query_params: Optional[Mapping[str, Any]] = None,
+    query_string: str = "",
 ) -> APITransportAuthorizationResult:
     """Authorize one HTTP route after exposure Host/Origin checks pass."""
     return _authorize_transport(
@@ -957,6 +958,7 @@ def authorize_http_request(
         host_header=host_header,
         exposure_policy=exposure_policy,
         query_params=query_params,
+        has_query=bool(query_string or query_params),
     )
 
 
@@ -980,6 +982,7 @@ def authorize_websocket_request(
         host_header=host_header,
         exposure_policy=exposure_policy,
         query_params=parse_qs(query_string, keep_blank_values=True),
+        has_query=bool(query_string),
     )
 
 
@@ -1037,6 +1040,7 @@ def _authorize_transport(
     host_header: Optional[str],
     exposure_policy: APIExposurePolicy,
     query_params: Optional[Mapping[str, Any]],
+    has_query: bool,
 ) -> APITransportAuthorizationResult:
     anonymous = APIPrincipal.anonymous()
     normalized_method = str(method or "").strip().upper()
@@ -1054,17 +1058,20 @@ def _authorize_transport(
     authorization = _header_get(headers, "authorization")
     scheme, credential = _parse_authorization_header(authorization)
     if scheme == "bearer" and credential and credential.startswith(PREVIEW_PREFIX) and runtime.camera_preview:
-        if ((normalized_method, path) != ("GET", API_V1_INTEGRATION_CONTEXT_PATH) or query_params
-                or _header_get(headers, "cookie") is not None or _header_get(headers, "origin") is not None):
+        context = (normalized_method, path) == ("GET", API_V1_INTEGRATION_CONTEXT_PATH)
+        config = (normalized_method, path) == ("GET", API_V1_STREAMING_CLIENT_CONFIG_PATH)
+        video = (normalized_method, path) == ("WEBSOCKET", "/ws/video_feed")
+        expected_origin = runtime.camera_preview.origin if video else None
+        if (not (context or config or video) or has_query or _header_get(headers, "cookie") is not None
+                or _header_get(headers, "origin") != expected_origin):
             return _result(False, 403, "camera_preview_route_denied", anonymous,
                            audit_policy=policy.audit, sensitivity=policy.sensitivity)
-        proposal = runtime.camera_preview.authenticate(credential, host_header)
+        proposal = runtime.camera_preview.authenticate(credential, host_header, committed_only=not context)
         if proposal is None:
             return _result(False, 401, "invalid_camera_preview_credential", anonymous,
                            audit_policy=policy.audit, sensitivity=policy.sensitivity)
-        principal = APIPrincipal.bearer(
-            token_id=f"camera-preview:{proposal.operation_id}", subject=str(proposal.binding.station_id),
-            scopes=("status:read", "telemetry:read", "media:read"),
+        principal = APIPrincipal.camera_preview(
+            generation=str(proposal.operation_id), station=str(proposal.binding.station_id),
         )
         return _result(True, 200, "allowed", principal, audit_policy=policy.audit, sensitivity=policy.sensitivity)
 
