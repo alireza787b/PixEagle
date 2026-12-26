@@ -209,6 +209,8 @@ EXPECTED_ROUTES = {
     ("POST", "/api/v1/actions/config-apply"),
     ("POST", "/api/v1/actions/osd-set"),
     ("GET", "/api/v1/integration/context"),
+    ("GET", "/api/v1/camera-pairing"),
+    ("POST", "/api/v1/camera-pairing"),
     ("GET", "/api/v1/integration/following"),
     ("GET", "/api/v1/integration/safety"),
     ("POST", "/api/v1/actions/native-follow-start"),
@@ -522,9 +524,9 @@ def test_current_route_inventory_counts_by_method():
 
     assert counts == {
         "DELETE": 3,
-        "GET": 86,
+        "GET": 87,
         "PATCH": 1,
-        "POST": 65,
+        "POST": 66,
         "PUT": 2,
         "WEBSOCKET": 2,
     }

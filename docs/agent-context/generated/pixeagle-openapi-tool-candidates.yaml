@@ -5,13 +5,13 @@ source:
   primary_file: src/classes/fastapi_handler.py
   files:
   - file: src/classes/fastapi_handler.py
-    sha256: 9c86bf5ce39e2af96cc5e86176ed4be5cc017f69458aeecaac24aac6e4864f7f
+    sha256: cf8eb24f47edbec7ce994816dca914eab37ba1c0ff1bfe8b95193b06469a66e4
   - file: src/classes/fastapi_api_v1_routes.py
-    sha256: 70e657f2247c0a7bd0be724fb70fbf8a176f81bb95c61beeaa9a158761dc00e4
+    sha256: 828a98213370ee7c6feca70c1435277541b138d6ebb626ebe03d9b85e789dd8c
   - file: src/classes/api_v1_contracts.py
-    sha256: 6ea90043dba16d36ca79ec9b8b7fe38aa6bc4f6870770bc2bad776eab33a1815
+    sha256: 051dae6192fbb40722f08430b62e871e958b2fa7fd44eb325bf1aefede90c399
   - file: src/classes/api_v1_paths.py
-    sha256: bc03f396becb23b39e59e017faf863e12a5f30fc78797acd83fd68366bb0cbba
+    sha256: 3518b9fc0bc14c090971001235593acf5f60516b897cb9a6748ecffc367ad52e
   - file: src/classes/api_v1_actions.py
     sha256: 20e992b6e9c27956c9c6d632cd4573b1f3ea741a2ef07eaddf48191baf10ecd2
   - file: src/classes/api_v1_auth_routes.py
@@ -45,7 +45,7 @@ source:
   - file: src/classes/api_v1_read_routes.py
     sha256: 862b25182da1d18e112e8c5dd3090cc2750462cb41dff66dd35aa961a29d8d3a
   - file: src/classes/api_v1_integration.py
-    sha256: 155e8009940c5900177756787c7e3330557564f5fba6794f11db840f4ae9de0b
+    sha256: 8b5fb642b7dc5d99765c46adafe7519d7524a6b26f17ae24aa92b1ac86cc2a62
   - file: src/classes/api_v1_native_targets.py
     sha256: 3991b5594b82ec53047126467e58f7ee85f90a811369598cac6107f6aadb1d70
   - file: src/classes/api_v1_following_controls.py
@@ -79,13 +79,13 @@ source:
   - file: src/classes/api_exposure_policy.py
     sha256: 93b73a88b924fc0be8dc7c91d7837e0ff65aa87381e4a0d9b03d338bb6ce8868
   - file: src/classes/api_auth_runtime.py
-    sha256: e091f4665c8fd216b0805db534f2e06a45d83d4e9ab67790147ceafc5ee883d5
+    sha256: 5643fca16f9519982a7072fe2c4e5a8334a31855434df72864f95c3585a2a606
   - file: src/classes/api_security_audit.py
     sha256: 65707d929bec29066947f538511e7141bf210edeaf8ed2fa5f95223f127e6178
   - file: src/classes/api_security_types.py
     sha256: 5e3f2cc9b8c59c46ebbd297ca30a8b76ac0592ab873c36d1c2c7e70be0ab9a3c
   - file: src/classes/api_security_policy.py
-    sha256: 57706804812a596aec0e73161ce110278bd6a070aea1e5de71c073e4144fb9a4
+    sha256: 9a3c78bb14f1cbbd799ef96e118546c7e69c9ea6dd1c50ed23c0cb5ee4e5679d
 generated_from:
 - src/classes/fastapi_handler.py
 - src/classes/fastapi_api_v1_routes.py
@@ -145,25 +145,25 @@ promotion_path:
 - independent reviewer approval
 - MCP tools/list and tools/call exposure
 summary:
-  total_declared_http_routes: 157
-  api_v1_routes: 67
-  candidate_count: 67
+  total_declared_http_routes: 159
+  api_v1_routes: 69
+  candidate_count: 69
   eligible_read_only_candidates: 8
   callable_tools: 0
   mcp_exposed_tools: 0
   unpromoted_read_only_candidates: 8
   docs_registered_read_only_candidates: 8
   runtime_promoted_candidates: 0
-  blocked_or_guarded_candidates: 59
+  blocked_or_guarded_candidates: 61
   review_disposition:
     states:
       approved_for_review_only: 8
-      blocked: 54
+      blocked: 56
       deferred: 5
     approved_for_review_only: 8
-    blocked: 54
+    blocked: 56
     deferred: 5
-    valid_disposition_count: 67
+    valid_disposition_count: 69
     missing_disposition_count: 0
     invalid_disposition_count: 0
     unsafe_disposition_boundary_count: 0
@@ -2271,6 +2271,118 @@ candidates:
     runtime_promotion: not_promoted
   registry_matches: []
   registry_review_status: unregistered
+- id: pixeagle.camera_pairing.read
+  candidate_id: pixeagle.camera_pairing.read
+  method: GET
+  path: /api/v1/camera-pairing
+  operation_id: get_camera_pairing
+  tags:
+  - integration
+  response_model: CameraConsentStatus
+  request_model: null
+  responses: INTEGRATION_ERROR_RESPONSES
+  status_code: null
+  handler: self.get_camera_pairing
+  typed_api_contract: true
+  deprecated: false
+  classification: unreviewed_observe
+  read_only: true
+  callable: false
+  mcp_exposure: none
+  default_registry_exposure: exclude
+  review_status: generated_unreviewed
+  promotion_status: unpromoted
+  eligible_read_only_mcp_candidate: false
+  risk_class: unreviewed_observe
+  sensitivity: unclassified
+  side_effects: none_expected
+  claim_boundary: Generated non-callable reviewer inventory only. This file is not an MCP
+    tool registry, not a tools/list response, and not permission for an AI agent or client
+    to execute any PixEagle API route. PixEagle system/about, status, telemetry, and media-health
+    routes are process-local snapshots unless separate PX4/SITL/HIL/field evidence artifacts
+    prove a specific scenario.
+  blocked_reasons:
+  - Read-only route is not in the approved initial process-local candidate set.
+  - Requires explicit sensitivity and output-shape review before promotion.
+  required_review:
+  - curated registry entry
+  - independent safety review
+  - operator-facing docs
+  - policy classification
+  - route contract tests
+  safety_notes: []
+  review_disposition:
+    state: blocked
+    owner: pixeagle-api-governance
+    reviewed_on: '2026-06-18'
+    rationale: Read-only route is not in the approved initial process-local candidate set.
+      Requires explicit sensitivity and output-shape review before promotion.
+    evidence:
+    - docs/agent-context/agent_policy.yaml
+    - docs/apis/api-modernization-blueprint.md
+    - tests/test_api_tool_candidates.py
+    next_gate: Separate API safety/security design, tests, and independent review before this
+      candidate can leave blocked state.
+    does_not_imply_mcp_exposure: true
+    runtime_promotion: not_promoted
+  registry_matches: []
+  registry_review_status: unregistered
+- id: pixeagle.camera_pairing.submit_candidate
+  candidate_id: pixeagle.camera_pairing.submit_candidate
+  method: POST
+  path: /api/v1/camera-pairing
+  operation_id: decide_camera_pairing
+  tags:
+  - integration
+  response_model: CameraConsentDecision
+  request_model: CameraConsentRequest
+  responses: INTEGRATION_ERROR_RESPONSES
+  status_code: null
+  handler: self.decide_camera_pairing
+  typed_api_contract: true
+  deprecated: false
+  classification: unreviewed_mutation
+  read_only: false
+  callable: false
+  mcp_exposure: none
+  default_registry_exposure: exclude
+  review_status: generated_unreviewed
+  promotion_status: unpromoted
+  eligible_read_only_mcp_candidate: false
+  risk_class: unreviewed_mutation
+  sensitivity: unclassified
+  side_effects: unreviewed_mutation
+  claim_boundary: Generated non-callable reviewer inventory only. This file is not an MCP
+    tool registry, not a tools/list response, and not permission for an AI agent or client
+    to execute any PixEagle API route. PixEagle system/about, status, telemetry, and media-health
+    routes are process-local snapshots unless separate PX4/SITL/HIL/field evidence artifacts
+    prove a specific scenario.
+  blocked_reasons:
+  - Mutation route is outside the reviewed action/SITL candidate policy.
+  - Not eligible for read-only MCP promotion.
+  required_review:
+  - curated registry entry
+  - independent safety review
+  - operator-facing docs
+  - policy classification
+  - route contract tests
+  safety_notes: []
+  review_disposition:
+    state: blocked
+    owner: pixeagle-api-governance
+    reviewed_on: '2026-06-18'
+    rationale: Mutation route is outside the reviewed action/SITL candidate policy. Not eligible
+      for read-only MCP promotion.
+    evidence:
+    - docs/agent-context/agent_policy.yaml
+    - docs/apis/api-modernization-blueprint.md
+    - tests/test_api_tool_candidates.py
+    next_gate: Separate API safety/security design, tests, and independent review before this
+      candidate can leave blocked state.
+    does_not_imply_mcp_exposure: true
+    runtime_promotion: not_promoted
+  registry_matches: []
+  registry_review_status: unregistered
 - id: pixeagle.config.editor.read
   candidate_id: pixeagle.config.editor.read
   method: GET
@@ -2699,7 +2811,7 @@ candidates:
   operation_id: get_integration_context
   tags:
   - integration
-  response_model: APIIntegrationContextResponse
+  response_model: CameraContextResponse
   request_model: null
   responses: INTEGRATION_ERROR_RESPONSES
   status_code: null

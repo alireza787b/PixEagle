@@ -21,6 +21,7 @@ from urllib.parse import parse_qs
 
 from classes.api_exposure_policy import APIExposurePolicy, is_loopback_host
 from classes.api_security_policy import resolve_route_security_policy
+from classes.api_v1_paths import API_V1_INTEGRATION_CONTEXT_PATH
 from classes.api_security_types import (
     APIAccessMode,
     APIAuditPolicy,
@@ -56,6 +57,7 @@ from classes.browser_user_store import (
     make_user_record,
     verify_password_pbkdf2_sha256,
 )
+from classes.mds_camera_pairing import PREVIEW_PREFIX
 
 
 API_AUTH_MODE_LOCAL_COMPAT = "local_compat"
@@ -346,6 +348,7 @@ class APIAuthRuntime:
     session_cookie_secure: bool = False
     csrf_header_name: str = DEFAULT_CSRF_HEADER_NAME
     allow_unauthenticated_media_streaming: bool = False
+    camera_preview: Any = field(default=None, repr=False, compare=False)
     _user_mutation_lock: threading.RLock = field(
         default_factory=threading.RLock,
         init=False,
@@ -1048,6 +1051,23 @@ def _authorize_transport(
             sensitivity=policy.sensitivity,
         )
 
+    authorization = _header_get(headers, "authorization")
+    scheme, credential = _parse_authorization_header(authorization)
+    if scheme == "bearer" and credential and credential.startswith(PREVIEW_PREFIX) and runtime.camera_preview:
+        if ((normalized_method, path) != ("GET", API_V1_INTEGRATION_CONTEXT_PATH) or query_params
+                or _header_get(headers, "cookie") is not None or _header_get(headers, "origin") is not None):
+            return _result(False, 403, "camera_preview_route_denied", anonymous,
+                           audit_policy=policy.audit, sensitivity=policy.sensitivity)
+        proposal = runtime.camera_preview.authenticate(credential, host_header)
+        if proposal is None:
+            return _result(False, 401, "invalid_camera_preview_credential", anonymous,
+                           audit_policy=policy.audit, sensitivity=policy.sensitivity)
+        principal = APIPrincipal.bearer(
+            token_id=f"camera-preview:{proposal.operation_id}", subject=str(proposal.binding.station_id),
+            scopes=("status:read", "telemetry:read", "media:read"),
+        )
+        return _result(True, 200, "allowed", principal, audit_policy=policy.audit, sensitivity=policy.sensitivity)
+
     is_loopback_client = is_loopback_transport_client(
         client_host=client_host,
         host_header=host_header,
@@ -1058,9 +1078,7 @@ def _authorize_transport(
         is_loopback_host(client_host or "")
         and has_proxy_forwarded_client_headers(headers)
     )
-    principal, auth_error = runtime.principal_from_authorization_header(
-        _header_get(headers, "authorization")
-    )
+    principal, auth_error = runtime.principal_from_authorization_header(authorization)
     if auth_error is not None:
         return _result(
             False,

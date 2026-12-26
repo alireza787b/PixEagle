@@ -14,6 +14,7 @@ from classes.api_v1_paths import (
     API_V1_ACTION_CONFIG_APPLY_PATH,
     API_V1_ACTION_OSD_SET_PATH,
     API_V1_INTEGRATION_CONTEXT_PATH,
+    API_V1_CAMERA_PAIRING_PATH,
     API_V1_NATIVE_TARGET_STATE_PATH,
     API_V1_NATIVE_FOLLOWING_PATH,
     API_V1_NATIVE_SAFETY_PATH,
@@ -160,8 +161,20 @@ API_V1_ROUTE_SPECS: tuple[ApiV1RouteSpec, ...] = (
     ),
     ApiV1RouteSpec(
         method="GET", path=API_V1_INTEGRATION_CONTEXT_PATH,
-        handler="get_integration_context", response_model="APIIntegrationContextResponse",
+        handler="get_integration_context", response_model="CameraContextResponse",
         responses="INTEGRATION_ERROR_RESPONSES", operation_id="get_integration_context",
+        tags=("integration",),
+    ),
+    ApiV1RouteSpec(
+        method="GET", path=API_V1_CAMERA_PAIRING_PATH,
+        handler="get_camera_pairing", response_model="CameraConsentStatus",
+        responses="INTEGRATION_ERROR_RESPONSES", operation_id="get_camera_pairing",
+        tags=("integration",),
+    ),
+    ApiV1RouteSpec(
+        method="POST", path=API_V1_CAMERA_PAIRING_PATH,
+        handler="decide_camera_pairing", response_model="CameraConsentDecision",
+        responses="INTEGRATION_ERROR_RESPONSES", operation_id="decide_camera_pairing",
         tags=("integration",),
     ),
     ApiV1RouteSpec(

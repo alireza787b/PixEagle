@@ -13,6 +13,7 @@ from classes.api_v1_contracts import APIIntegrationContextResponse
 from classes.api_v1_paths import API_V1_INTEGRATION_CONNECTION_PATH, API_V1_INTEGRATION_CONTEXT_PATH
 from classes.app_version import PIXEAGLE_VERSION
 from classes.backend_supervisor import supervisor_available
+from classes.mds_camera_integration import CameraPreviewContext
 from classes.parameters import Parameters
 from classes.runtime_identity import INSTANCE_ID, INSTANCE_ID_SOURCE, RUNTIME_ID
 
@@ -90,6 +91,9 @@ async def integration_context(owner, request, *, connect=False):
             detail="Native integration requires a browser session or scoped bearer credential.", path=path,
         )
     try:
+        if not connect and (principal.credential_id or "").startswith("camera-preview:"):
+            context = CameraPreviewContext(instance_id=INSTANCE_ID, runtime_id=RUNTIME_ID)
+            return JSONResponse(context.model_dump(mode="json"), headers={"Cache-Control": "no-store"})
         if connect:
             # Bound total time, including waiting for the lifecycle barrier.
             await asyncio.wait_for(owner.app_controller.observe_native_connection(), timeout=17.0)

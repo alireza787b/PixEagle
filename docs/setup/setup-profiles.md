@@ -61,6 +61,23 @@ Verify the intended routing and start PixEagle through its normal launcher.
 For a rollback to PixEagle source that predates camera-only setup, keep that
 runtime stopped while the board belongs to MDS.
 
+### Approve an MDS station
+
+Start with [the production remote HTTPS profile](production-remote-reverse-proxy.md)
+and a running camera-only installation. The MDS administrator starts **Connect**
+from the equipped aircraft’s Fleet Ops details and opens the verified PixEagle
+approval page.
+
+Sign in to PixEagle as an administrator, then compare the aircraft and code
+shown in both tabs. **Allow camera** approves that station for video access.
+**Decline** ends the request. Close the setup tab when you finish.
+
+![PixEagle approval for simulated aircraft H1, showing the station and comparison code](images/mds-camera-approval.png)
+
+Each approved station has a separate read-only credential. PixEagle retains
+its verifier in private installation storage alongside the browser account
+store. MDS keeps the credential in its protected station store.
+
 ## Source Checkout Provenance
 
 Setup profiles configure a host; they do not establish which PixEagle source

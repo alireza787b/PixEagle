@@ -175,7 +175,7 @@ def test_api_tool_candidate_inventory_is_non_callable():
     assert inventory["summary"]["disposition_coverage_complete"] is True
     assert disposition["complete"] is True
     assert disposition["approved_for_review_only"] == 8
-    assert disposition["blocked"] == 54
+    assert disposition["blocked"] == 56
     assert disposition["deferred"] == 5
     assert (
         disposition["valid_disposition_count"]
@@ -458,6 +458,8 @@ def test_api_tool_candidate_summary_matches_current_api_v1_inventory():
         ("POST", "/api/v1/actions/config-apply"),
         ("POST", "/api/v1/actions/osd-set"),
         ("GET", "/api/v1/integration/context"),
+        ("GET", "/api/v1/camera-pairing"),
+        ("POST", "/api/v1/camera-pairing"),
         ("GET", "/api/v1/integration/following"),
         ("POST", "/api/v1/actions/native-follow-start"),
         ("POST", "/api/v1/actions/native-follow-stop"),
@@ -520,10 +522,10 @@ def test_api_tool_candidate_summary_matches_current_api_v1_inventory():
         for candidate in inventory["candidates"]
     }
 
-    assert inventory["summary"]["api_v1_routes"] == 67
-    assert inventory["summary"]["candidate_count"] == 67
-    assert len(inventory["candidates"]) == 67
-    assert inventory["summary"]["blocked_or_guarded_candidates"] == 59
+    assert inventory["summary"]["api_v1_routes"] == 69
+    assert inventory["summary"]["candidate_count"] == 69
+    assert len(inventory["candidates"]) == 69
+    assert inventory["summary"]["blocked_or_guarded_candidates"] == 61
     assert candidate_routes == expected_routes
     assert all(path.startswith("/api/v1/") for _method, path in candidate_routes)
     assert inventory["promotion_path"][-1] == "MCP tools/list and tools/call exposure"

@@ -25,6 +25,7 @@ const detectBasePath = () => {
   return match ? match[1] : '';
 };
 
+const basename = detectBasePath();
 const router = createBrowserRouter([
   {
     path: '/',
@@ -35,6 +36,10 @@ const router = createBrowserRouter([
       { path: 'tracker', element: <TrackerPage /> },
       { path: 'follower', element: <FollowerPage /> },
       { path: 'live-feed', element: <LiveFeedPage /> },
+      ...(basename ? [{
+        path: 'camera-pairing',
+        lazy: async () => ({ Component: (await import('./pages/CameraPairingPage')).default }),
+      }] : []),
       { path: 'recordings', element: <RecordingsPage /> },
       { path: 'models', element: <ModelsPage /> },
       { path: 'logs', element: <LogsPage /> },
@@ -43,7 +48,7 @@ const router = createBrowserRouter([
       { path: 'settings', element: <SettingsPage /> },
     ],
   },
-], { basename: detectBasePath(), future: { v7_relativeSplatPath: true } });
+], { basename, future: { v7_relativeSplatPath: true } });
 
 const AppContent = () => {
   const { theme } = useContext(ThemeContext);

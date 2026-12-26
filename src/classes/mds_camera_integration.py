@@ -1,0 +1,128 @@
+"""Use the verified camera installation and existing browser profile for pairing."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Literal
+from urllib.parse import urlsplit
+from uuid import UUID
+
+from pydantic import Field, UUID4
+
+from classes.aircraft_role import _mds_installation, camera_instance_id
+from classes.api_exposure_policy import is_loopback_host
+from classes.mds_camera_pairing import CameraBinding, CameraPairingStore, CameraProposal, _Record
+from classes.runtime_identity import INSTANCE_ID
+
+
+PREVIEW_CAPABILITY = "camera.preview.v1"
+
+
+class CameraConsentRequest(_Record):
+    operation_id: UUID4
+    accept: bool = Field(strict=True)
+
+
+class CameraConsentPreview(_Record):
+    operation_id: UUID4
+    comparison: str
+    binding: CameraBinding
+    expires_at: int
+
+
+class CameraConsentStatus(_Record):
+    pending: CameraConsentPreview | None
+
+
+class CameraConsentDecision(_Record):
+    operation_id: UUID4
+    state: Literal["approved", "declined"]
+    revision: int
+
+
+class CameraPreviewContext(_Record):
+    instance_id: UUID4
+    runtime_id: UUID4
+    capability: Literal["camera.preview.v1"] = PREVIEW_CAPABILITY
+
+
+class CameraIntegration:
+    def __init__(self, origin: str, store: CameraPairingStore):
+        self.origin = origin
+        self.authority = urlsplit(origin).netloc
+        self.store = store
+
+    @classmethod
+    def from_runtime(cls, controller, exposure, auth):
+        if (getattr(controller, "camera_only", False) is not True or not auth.browser_sessions_enabled
+                or not auth.session_cookie_secure or auth.allow_unauthenticated_media_streaming
+                or auth.user_store is None or not is_loopback_host(exposure.bind_host)
+                or len(exposure.cors_allowed_origins) != 1):
+            return None
+        if camera_instance_id() != INSTANCE_ID:
+            return None
+        origin = exposure.cors_allowed_origins[0]
+        authority = urlsplit(origin).netloc
+        if not origin.startswith("https://") or exposure.allowed_hosts != (authority,):
+            return None
+        return cls(origin, CameraPairingStore(Path(auth.user_store.path).with_name("mds-camera-pairing.json")))
+
+    def _installed(self):
+        instance = camera_instance_id()
+        if instance is None or instance != INSTANCE_ID:
+            raise ValueError("Camera-only installation identity is unavailable")
+        installed = _mds_installation()
+        if installed is None:
+            raise ValueError("Local MDS enrollment is unavailable")
+        return instance, installed
+
+    def _require_binding(self, binding):
+        instance, installed = self._installed()
+        if (
+            str(binding.instance_id), str(binding.node_uuid), binding.hw_id, binding.runtime_mode, binding.camera_origin
+        ) != (instance, installed["node_uuid"], installed["hw_id"], installed["runtime_mode"], self.origin):
+            raise ValueError("The camera proposal belongs to another installation")
+
+    def require_current_consent(self, pending):
+        self._require_binding(CameraBinding.model_validate(pending["binding"]))
+
+    def local_request(self, request: Mapping) -> dict:
+        """Only the verified companion transport supplies these operation records."""
+        if type(request.get("version")) is not int or request["version"] != 1:
+            raise ValueError("Unsupported camera pairing protocol")
+        operation = request.get("operation")
+        if operation == "describe" and set(request) == {"version", "operation"}:
+            instance, _ = self._installed()
+            return {"instance_id": instance, "camera_origin": self.origin, "revision": self.store.revision()}
+        if operation == "stage" and set(request) == {"version", "operation", "proposal"}:
+            proposal = CameraProposal.model_validate(request["proposal"])
+            self._require_binding(proposal.binding)
+            return self.store.stage(proposal)
+        if operation in {"receipt", "confirm"} and set(request) == {"version", "operation", "operation_id"}:
+            self._installed()
+            operation_id = UUID(request["operation_id"])
+            if operation == "receipt":
+                return self.store.status(operation_id)
+            return self.store.confirm_rotation(operation_id)
+        if operation == "revoke" and set(request) == {
+            "version", "operation", "operation_id", "binding", "expected_revision",
+        }:
+            binding = CameraBinding.model_validate(request["binding"])
+            self._require_binding(binding)
+            if type(request["expected_revision"]) is not int or request["expected_revision"] < 0:
+                raise ValueError("Invalid camera approval revision")
+            return self.store.revoke(UUID(request["operation_id"]), binding=binding,
+                                     expected_revision=request["expected_revision"])
+        raise ValueError("Unsupported camera pairing operation")
+
+    def authenticate(self, bearer: str, host: str | None) -> CameraProposal | None:
+        if host != self.authority:
+            return None
+        try:
+            proposal = self.store.authenticate(bearer)
+            if proposal is not None:
+                self._require_binding(proposal.binding)
+            return proposal
+        except (OSError, ValueError):
+            return None

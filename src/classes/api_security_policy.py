@@ -12,6 +12,7 @@ from dataclasses import dataclass
 import re
 from typing import Iterable
 
+from classes.api_v1_paths import API_V1_CAMERA_PAIRING_PATH
 from classes.api_security_types import (
     ACTIONS_EXECUTE,
     ACTIONS_READ,
@@ -413,6 +414,12 @@ API_ROUTE_SECURITY_RULES = (
         frozenset({"GET"}),
         ("/api/v1/auth/session",),
         PUBLIC_AUTH_SESSION,
+    ),
+    APIRouteSecurityRule(
+        "camera_pairing_read", frozenset({"GET"}), (API_V1_CAMERA_PAIRING_PATH,), AUTH_ACCOUNT_ADMIN_READ,
+    ),
+    APIRouteSecurityRule(
+        "camera_pairing_consent", frozenset({"POST"}), (API_V1_CAMERA_PAIRING_PATH,), AUTH_ACCOUNT_ADMIN_WRITE,
     ),
     APIRouteSecurityRule(
         "auth_login",

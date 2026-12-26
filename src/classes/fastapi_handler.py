@@ -6,7 +6,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
 import asyncio
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 import cv2
 import numpy as np
 import logging
@@ -14,9 +14,11 @@ import time
 import hashlib
 from typing import Any, Dict, Literal, Optional, Set, Tuple, List
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import json
 from classes.parameters import Parameters
+from classes.mds_camera_integration import CameraConsentRequest, CameraIntegration
+from classes.mds_camera_local import CameraLocalError, serve as serve_camera_pairing
 from classes.config_service import ConfigService
 import uvicorn
 from classes.webrtc_manager import WebRTCManager
@@ -281,7 +283,7 @@ from classes.api_v1_paths import (
 from classes import api_v1_software_update
 from classes.api_v1_contracts import APISoftwareUpdateRequest, APISoftwareUpdateResponse, APISoftwareUpdateJob
 from classes.api_v1_contracts import (
-    APIIntegrationContextResponse,
+    APIIntegrationContextResponse, CameraContextResponse, CameraConsentDecision, CameraConsentStatus,
     APINativeTargetState,
     APINativeFollowingStatus,
     APINativeFollowStartRequest,
@@ -585,6 +587,9 @@ class FastAPIHandler:
         # Fail-closed process exposure policy shared by HTTP and WebSockets
         self.exposure_policy = resolve_api_exposure_policy_from_parameters(Parameters)
         self.api_auth_runtime = resolve_api_auth_runtime_from_parameters(Parameters)
+        camera = CameraIntegration.from_runtime(app_controller, self.exposure_policy, self.api_auth_runtime)
+        if camera is not None:
+            self.api_auth_runtime = replace(self.api_auth_runtime, camera_preview=camera)
         self.security_audit_logger = resolve_api_security_audit_logger_from_parameters(Parameters)
 
         # Rate limiter for config write endpoints (10 requests per minute)
@@ -2037,6 +2042,44 @@ class FastAPIHandler:
         from classes.api_v1_integration import integration_context
         return await integration_context(self, http_request)
 
+    def _camera_consent(self, request: Request):
+        camera = self.api_auth_runtime.camera_preview
+        principal = getattr(request.state, "api_principal", APIPrincipal.anonymous())
+        if (principal.kind != APIPrincipalKind.SESSION or principal.role != "admin"
+                or not self.api_auth_runtime.principal_session_is_active(principal)):
+            raise HTTPException(403, "Use a PixEagle administrator session to approve the camera.")
+        if camera is not None and request.headers.get("host") != camera.authority:
+            raise HTTPException(403, "Open the verified camera address to approve the station.")
+        return camera, principal
+
+    def get_camera_pairing(self, request: Request, response: Response):
+        camera, _ = self._camera_consent(request)
+        response.headers["Cache-Control"] = "no-store"
+        try:
+            pending = camera.store.pending_consent() if camera else None
+            if pending is not None:
+                camera.require_current_consent(pending)
+            return {"pending": pending}
+        except (OSError, ValueError):
+            raise HTTPException(503, "Camera approval needs local setup review.") from None
+
+    def decide_camera_pairing(self, data: CameraConsentRequest, request: Request, response: Response):
+        camera, principal = self._camera_consent(request)
+        if camera is None:
+            raise HTTPException(409, "Camera-only setup and secure browser access are required.")
+        if request.headers.get("origin") != camera.origin:
+            raise HTTPException(403, "Open the verified camera address to approve the station.")
+        try:
+            pending = camera.store.pending_consent()
+            if pending is None or pending["operation_id"] != str(data.operation_id):
+                raise ValueError("The camera proposal has changed")
+            camera.require_current_consent(pending)
+            result = camera.store.approve(data.operation_id, administrator=principal.subject, accept=data.accept)
+        except (OSError, ValueError):
+            raise HTTPException(409, "The camera proposal is no longer available. Review it in MDS.") from None
+        response.headers["Cache-Control"] = "no-store"
+        return result
+
     async def get_native_following(self, http_request: Request,
                                    control_contract_version: int = Query(default=1, ge=1, le=2)):
         from classes.api_v1_native_following import get_native_following
@@ -2120,7 +2163,20 @@ class FastAPIHandler:
             )
         except Exception:
             self.logger.exception("Could not acknowledge software update readiness")
-        yield
+        camera = self.api_auth_runtime.camera_preview
+        if camera is None:
+            yield
+            return
+
+        async def local_camera_request(request):
+            return await asyncio.to_thread(camera.local_request, request)
+
+        async with AsyncExitStack() as owners:
+            try:
+                await owners.enter_async_context(serve_camera_pairing(local_camera_request))
+            except CameraLocalError:
+                self.logger.warning("Local camera pairing is unavailable.")
+            yield
 
     async def get_software_update(self, http_request: Request, refresh: bool = False):
         return await asyncio.to_thread(api_v1_software_update.status_snapshot, self, http_request, refresh)

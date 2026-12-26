@@ -60,6 +60,7 @@ export const endpoints = {
   authUsers: `${apiBaseUrl}/api/v1/auth/users`,
   authUser: (username) => `${apiBaseUrl}/api/v1/auth/users/${encodeURIComponent(username)}`,
   authPassword: `${apiBaseUrl}/api/v1/auth/password`,
+  cameraPairing: `${apiBaseUrl}/api/v1/camera-pairing`,
   offboardStartAction: `${apiBaseUrl}/api/v1/actions/offboard-start`,
   offboardStopAction: `${apiBaseUrl}/api/v1/actions/offboard-stop`,
   operatorAbortAction: `${apiBaseUrl}/api/v1/actions/operator-abort`,

@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple
 from fastapi import status
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, model_validator
 
+from classes.mds_camera_integration import CameraConsentDecision, CameraConsentStatus, CameraPreviewContext
 from classes.runtime_logging import RUNTIME_LOG_CLAIM_BOUNDARY
 from classes.tracker_output import TrackerDataType
 from classes.tracker_runtime_status import TRACKER_RUNTIME_CLAIM_BOUNDARY
@@ -375,6 +376,9 @@ class APIIntegrationContextResponse(BaseModel):
     video: APIIntegrationVideo = Field(default_factory=APIIntegrationVideo)
     permissions: APIIntegrationPermissions
     readiness: APIIntegrationReadiness
+
+
+CameraContextResponse = APIIntegrationContextResponse | CameraPreviewContext
 
 
 class APIIntegrationConnectionRequest(BaseModel):
