@@ -87,6 +87,23 @@ def test_missing_local_grant_requests_approval_without_writing(pairing):
     assert store.authenticate(bearer) is None
 
 
+def test_disconnect_after_total_local_store_loss_confirms_absence_once(pairing):
+    store, _, binding, request = pairing
+    operation = uuid4()
+    absent = {"operation_id": str(operation), "state": "approval_absent", "revision": 1}
+    assert store.revoke(operation, binding=binding, expected_revision=7) == absent
+    assert CameraPairingStore(store.path).revoke(operation, binding=binding, expected_revision=7) == absent
+
+    proposal, bearer = request(revision=1)
+    store.stage(proposal)
+    with pytest.raises(CameraPairingConflict):
+        store.revoke(uuid4(), binding=binding, expected_revision=7)
+    store.approve(proposal.operation_id, administrator="local-admin", accept=True)
+    with pytest.raises(CameraPairingConflict):
+        store.revoke(uuid4(), binding=binding, expected_revision=7)
+    assert store.authenticate(bearer) == proposal
+
+
 def test_retained_approval_still_allows_rotation_after_preview_expiry(pairing):
     store, now, _, request = pairing
     approved, old = request()

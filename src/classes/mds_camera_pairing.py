@@ -78,7 +78,7 @@ class _State(_Record):
     grant: _CameraGrant | None = None
     last_operation_id: UUID4 | None = None
     last_pairing_id: UUID4 | None = None
-    last_outcome: Literal["approved", "declined", "revoked"] | None = None
+    last_outcome: Literal["approved", "declined", "revoked", "approval_absent"] | None = None
 
 
 class CameraPairingStore:
@@ -188,6 +188,8 @@ class CameraPairingStore:
             if state.last_operation_id == operation_id:
                 return self._status(state, operation_id)
             subject = state.grant.proposal if state.grant is not None else state.pending
+            if subject is None and expected_revision > state.revision:
+                return self._finish(state, operation_id, "approval_absent", grant=None, pairing_id=binding.pairing_id)
             if expected_revision > state.revision or (
                     subject is None and expected_revision != state.revision and state.last_pairing_id != binding.pairing_id):
                 raise CameraPairingConflict("The station approval changed")
