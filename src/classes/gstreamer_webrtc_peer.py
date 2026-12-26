@@ -306,7 +306,6 @@ class GStreamerWebRTCPeer:
         epoch = self.association.epoch
         payloader.get_static_pad("src").add_probe(
             Gst.PadProbeType.BUFFER | Gst.PadProbeType.BUFFER_LIST, self._rtp_probe, epoch)
-        self._pipeline.get_bus().set_sync_handler(self._bus_message, None)
         if self._pipeline.set_state(Gst.State.PLAYING) == Gst.StateChangeReturn.FAILURE:
             raise RuntimeError("WebRTC pipeline failed to start")
         remote = GstWebRTC.WebRTCSessionDescription.new(GstWebRTC.WebRTCSDPType.OFFER, message)
@@ -380,8 +379,15 @@ class GStreamerWebRTCPeer:
         if state in ("failed", "closed"):
             self._fail("transport_failed")
 
-    def _congestion_sender(self, _peer, _transport):
+    def _congestion_sender(self, peer, transport):
         Gst, *_ = _gstreamer()
+        # Older webrtcbin left the stream's DTLS reference floating. PyGObject
+        # consumes it on callback entry, so restore the stream's ownership
+        # until dispose. The plugin sinks it itself from 1.26.11 and 1.28.1.
+        factory = peer.get_factory()
+        if not factory.check_version(1, 26, 11) or (
+                factory.check_version(1, 27, 0) and not factory.check_version(1, 28, 1)):
+            transport._ref()
         controller = Gst.ElementFactory.make("rtpgccbwe")
         controller.set_property("min-bitrate", 64_000)
         controller.set_property("max-bitrate", self.maximum_bitrate_bps)
@@ -390,6 +396,9 @@ class GStreamerWebRTCPeer:
         controller.get_static_pad("src").add_probe(Gst.PadProbeType.EVENT_UPSTREAM, self._congestion_feedback)
         with self._lock:
             self._congestion_controller_active = True
+        # webrtcbin sinks the returned element. Restore the floating factory
+        # reference so the controller and its callbacks die with the bin.
+        controller._force_floating()
         return controller
 
     def _congestion_feedback(self, _pad, info):
@@ -410,15 +419,6 @@ class GStreamerWebRTCPeer:
         with self._lock:
             self._bandwidth_estimates += 1
             self._effective_bitrate_bps = bitrate
-
-    def _bus_message(self, _bus, message, _data):
-        Gst, *_ = _gstreamer()
-        if message.type == Gst.MessageType.ERROR:
-            self._fail("pipeline_error")
-        elif message.type == Gst.MessageType.EOS:
-            self._fail("source_ended")
-        # No GLib main loop or unbounded bus queue in the API process.
-        return Gst.BusSyncReply.DROP
 
     def _rtp_probe(self, pad, info, epoch):
         Gst, GstRtp, *_ = _gstreamer()
@@ -476,7 +476,15 @@ class GStreamerWebRTCPeer:
         next_frame_at = 0.0
         preview_variant = {"retain_selection": False, "even_dimensions": True} if self._preview else {}
         try:
+            # A sync handler returning DROP must unref each native message.
+            # Drain on this worker instead so queued messages release their sources.
+            bus = self._pipeline.get_bus()
+            terminal = Gst.MessageType.ERROR | Gst.MessageType.EOS
             while not self._stop.wait(0.005):
+                message = bus.pop_filtered(terminal)
+                if message is not None:
+                    self._fail("pipeline_error" if message.type == Gst.MessageType.ERROR else "source_ended")
+                    return
                 now = time.monotonic()
                 if not self._connected or now < next_frame_at:
                     continue
@@ -598,7 +606,6 @@ class GStreamerWebRTCPeer:
         if self._pipeline is not None:
             Gst, *_ = _gstreamer()
             self._pipeline.set_state(Gst.State.NULL)
-            self._pipeline.get_bus().set_sync_handler(None, None)
         if self._producer is not None:
             self._producer.join(timeout=1)
             if self._producer.is_alive():
