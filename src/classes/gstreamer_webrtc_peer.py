@@ -31,13 +31,16 @@ class GStreamerWebRTCPeer:
     def __init__(self, publisher, *, fps: int = 20, bitrate_bps: int = 1_000_000,
                  maximum_bitrate_bps: int = 4_000_000, prefer_osd: bool = True,
                  require_congestion_control: bool = True, ice_servers: list[dict] | None = None,
-                 maximum_width: int = 1280, maximum_height: int = 720):
+                 maximum_width: int = 1280, maximum_height: int = 720,
+                 preview_source: tuple[str, str, str] | None = None):
         if (any(type(value) is not int for value in (fps, bitrate_bps, maximum_bitrate_bps))
                 or not 1 <= fps <= 60 or not 64_000 <= bitrate_bps <= maximum_bitrate_bps <= 8_000_000):
             raise ValueError("Invalid media rate limits")
         if (type(maximum_width) is not int or type(maximum_height) is not int
                 or not 2 <= maximum_width <= 1920 or not 2 <= maximum_height <= 1080):
             raise ValueError("Invalid native delivery dimensions")
+        if preview_source is not None and (ice_servers or not require_congestion_control):
+            raise ValueError("Camera preview requires direct ICE and congestion control")
         self.publisher = publisher
         self.fps = fps
         self.bitrate_bps = bitrate_bps
@@ -61,7 +64,8 @@ class GStreamerWebRTCPeer:
         self._producer = None
         self._close_task = None
         self._negotiation_started = False
-        self._source_identity = None
+        self._preview = preview_source is not None
+        self._source_identity = preview_source
         self._codec = None
         self._twcc_id = None
         self._error = None
@@ -269,6 +273,9 @@ class GStreamerWebRTCPeer:
             "max-intra-bitrate=250 error-resilient=default ! rtpvp8pay picture-id-mode=15-bit"
         )
         extension_caps = f",extmap-{self._twcc_id}=(string){TWCC_URI}" if self._twcc_id else ""
+        # Advertise the constrained level selected for the encoder before the first SPS is emitted.
+        preview_h264_caps = (f",profile-level-id=(string)42e0{int(float(level) * 10):02x}"
+                            if self._preview and codec == "h264" else "")
         self._pipeline = Gst.parse_launch(
             "webrtcbin name=peer bundle-policy=max-bundle "
             "appsrc name=source format=time is-live=true block=false max-buffers=1 leaky-type=downstream ! "
@@ -276,7 +283,7 @@ class GStreamerWebRTCPeer:
             f"videoconvert ! {encoder} name=pay pt={payload} mtu=1200 ! "
             f"application/x-rtp,media=video,encoding-name={'H264' if codec == 'h264' else 'VP8'},"
             f"clock-rate=90000,payload={payload},rtcp-fb-nack=(boolean)true,"
-            f"rtcp-fb-nack-pli=(boolean)true{extension_caps} ! peer."
+            f"rtcp-fb-nack-pli=(boolean)true{extension_caps}{preview_h264_caps} ! peer."
         )
         self._webrtc = self._pipeline.get_by_name("peer")
         transceiver = self._webrtc.emit("get-transceiver", 0)
@@ -467,6 +474,7 @@ class GStreamerWebRTCPeer:
         last_pts = -1
         last_caps = None
         next_frame_at = 0.0
+        preview_variant = {"retain_selection": False, "even_dimensions": True} if self._preview else {}
         try:
             while not self._stop.wait(0.005):
                 now = time.monotonic()
@@ -481,16 +489,21 @@ class GStreamerWebRTCPeer:
                     self._fail("source_changed")
                     return
                 self._source_identity = identity
+                with self._lock:
+                    challenge = self._challenge
+                if self._preview and (challenge is None or stamped.capture.state != "fresh"
+                                      or stamped.capture.capture_id is None or stamped.capture.captured_at is None):
+                    continue
                 source_height, source_width = stamped.frame.shape[:2]
                 scale = min(1.0, self.maximum_width / source_width, self.maximum_height / source_height)
                 fps = float(self.fps)
                 if scale < 0.25:
                     self._fail("unsupported_source_dimensions")
                     return
-                stamped = self.publisher.delivery_variant(stamped, scale)
+                stamped = self.publisher.delivery_variant(stamped, scale, **preview_variant)
                 if self.require_congestion_control:
                     policy = self._quality.get_client_policy(self._selection_client)
-                    stamped = self.publisher.delivery_variant(stamped, policy["resolution_scale"])
+                    stamped = self.publisher.delivery_variant(stamped, policy["resolution_scale"], **preview_variant)
                     fps = min(fps, policy["fps"])
                 pixels = stamped.frame
                 height, width = pixels.shape[:2]
@@ -510,18 +523,18 @@ class GStreamerWebRTCPeer:
                 pts = max(last_pts + 1, self._pipeline.get_clock().get_time() - self._pipeline.get_base_time())
                 submitted_at = time.monotonic()
                 context = stamped.provenance(submitted_at)
-                if stamped.selection_geometry:
+                if stamped.selection_geometry and not self._preview:
                     context["selection_geometry"] = dict(stamped.selection_geometry)
                 context["submitted_at_monotonic"] = submitted_at
                 context["requested_fps"] = fps
-                with self._lock:
-                    context["age_bound_token"] = self._challenge
+                context["age_bound_token"] = challenge
                 epoch = self.association.epoch
                 # Unlike ACK-paced JPEG, RTP can have many frames in flight.
                 # Retain its existing selection age window within shared byte limits.
-                retention = min(self.publisher.selection_max_frames,
-                                math.ceil(self.fps * self.publisher.selection_max_age_ms / 1000) + 2)
-                self.publisher.pin_selection_delivery(stamped, self._selection_client, frame_limit=retention)
+                if not self._preview:
+                    retention = min(self.publisher.selection_max_frames,
+                                    math.ceil(self.fps * self.publisher.selection_max_age_ms / 1000) + 2)
+                    self.publisher.pin_selection_delivery(stamped, self._selection_client, frame_limit=retention)
                 if not self.association.submit(epoch, pts, context):
                     continue
                 payload = pixels.tobytes()
@@ -549,6 +562,8 @@ class GStreamerWebRTCPeer:
             self._fail("frame_worker_failed")
 
     async def add_ice_candidate(self, candidate: str, index: int) -> None:
+        if self._preview:
+            raise ValueError("Camera preview does not accept remote candidates")
         if (not isinstance(candidate, str) or len(candidate) > 4096 or "\n" in candidate
                 or isinstance(index, bool) or index != 0):
             raise ValueError("Invalid ICE candidate")
@@ -569,6 +584,10 @@ class GStreamerWebRTCPeer:
             self._close_task = asyncio.create_task(self._close())
         await asyncio.shield(self._close_task)
 
+    def stop_preview_frames(self) -> None:
+        if self._preview:
+            self._stop.set()
+
     async def _close(self):
         try:
             await self._run(self._release)
@@ -585,7 +604,7 @@ class GStreamerWebRTCPeer:
             if self._producer.is_alive():
                 raise RuntimeError("Frame worker did not stop")
         self._pipeline = self._webrtc = self._source = self._encoder = None
-        if self.publisher is not None:
+        if self.publisher is not None and not self._preview:
             self.publisher.unpin_selection_client(self._selection_client)
         with self._lock:
             self._connected = False

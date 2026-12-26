@@ -27,6 +27,7 @@ import fractions
 import secrets
 import socket
 import time
+from collections import deque
 from functools import lru_cache
 from typing import Any, Dict
 
@@ -39,6 +40,8 @@ from classes.api_security_types import (
     APIPrincipalKind,
     APISensitivity,
 )
+from classes.camera_preview_rtc import preview_host_candidate, preview_sdp_codec, receive_preview_signaling
+from classes.mds_camera_integration import CameraJpegVideo, jpeg_video_identity
 from classes.parameters import Parameters
 from classes.gstreamer_frame_association import gstreamer_capabilities
 from classes.gstreamer_webrtc_peer import GStreamerWebRTCPeer
@@ -46,6 +49,7 @@ from classes.video_delivery_budget import VideoDeliveryBudget
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
+_PREVIEW_CHALLENGE_SECONDS = 3.0
 
 
 @lru_cache(maxsize=1)
@@ -441,7 +445,19 @@ class WebRTCManager:
         initial = min(1_000_000, maximum)
         return initial, maximum
 
-    async def _create_native_peer(self, peer_id: str) -> GStreamerWebRTCPeer:
+    def camera_preview_codecs(self) -> list[str]:
+        runtime = _native_runtime()
+        missing = runtime.get("missing_elements", {})
+        if not runtime.get("available") or missing.get("webrtc_transport") or missing.get("congestion_control"):
+            return []
+        try:
+            self.native_rate_limits()
+        except ValueError:
+            return []
+        return [codec for codec in ("vp8", "h264") if codec in runtime.get("available_codecs", ())]
+
+    async def _create_native_peer(self, peer_id: str, *, preview_source: CameraJpegVideo | None = None
+                                  ) -> GStreamerWebRTCPeer:
         initial, maximum = self.native_rate_limits()
         delay = self.video_budget.reserve_encoded(peer_id, maximum)
         if delay is None:
@@ -456,7 +472,9 @@ class WebRTCManager:
                 maximum_width=int(getattr(Parameters, "STREAM_WIDTH", 1280)),
                 maximum_height=int(getattr(Parameters, "STREAM_HEIGHT", 720)),
                 prefer_osd=bool(getattr(Parameters, "STREAM_PROCESSED_OSD", True)),
-                ice_servers=self.get_browser_ice_servers())
+                ice_servers=self.get_browser_ice_servers() if preview_source is None else None,
+                preview_source=(preview_source.stream_id, preview_source.stream_epoch, preview_source.source_epoch)
+                if preview_source is not None else None)
         except BaseException:
             self.video_budget.release_encoded(peer_id)
             raise
@@ -521,8 +539,12 @@ class WebRTCManager:
                 await websocket.close(code=1008, reason="WebSocket API request not authorized")
                 return
             connection_principal = auth_result.principal
+        preview = connection_principal.kind == APIPrincipalKind.CAMERA_PREVIEW
         await websocket.accept()
         if not await self._reserve_signaling_slot():
+            if preview:
+                await websocket.close(code=1013, reason="Camera WebRTC capacity unavailable")
+                return
             await websocket.send_text(json.dumps({
                 "type": "error",
                 "message": f"Max WebRTC connections ({self.max_connections}) reached"
@@ -531,6 +553,9 @@ class WebRTCManager:
             return
 
         try:
+            if preview:
+                await self._serve_camera_preview(websocket, connection_principal)
+                return
             state = {
                 "peer_id": None,
                 "registered": False,
@@ -587,6 +612,155 @@ class WebRTCManager:
                     self.frame_publisher.unregister_client()
         finally:
             await self._release_signaling_slot()
+
+    async def _serve_camera_preview(self, websocket, principal):
+        state = {}
+        close_code = 1008
+        tasks = set()
+        try:
+            source = jpeg_video_identity(self.frame_publisher, prefer_osd=Parameters.STREAM_PROCESSED_OSD)
+            if not await self._preview_is_current(principal, source):
+                return
+            codecs = await asyncio.to_thread(self.camera_preview_codecs)
+            if not codecs:
+                close_code = 1013
+                return
+            # Start authorization monitoring before waiting for a client offer or a native answer.
+            monitor = asyncio.create_task(self._monitor_camera_preview(principal, source))
+            signaling = asyncio.create_task(self._negotiate_camera_preview(websocket, principal, codecs, source, state))
+            tasks = {monitor, signaling}
+            done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            if monitor in done:
+                return
+            refusal = signaling.result()
+            if refusal is not None:
+                close_code = refusal
+                return
+            peer_id, peer = state["peer_id"], state["peer"]
+            controls = asyncio.create_task(self._receive_camera_challenges(websocket, peer))
+            events = asyncio.create_task(self._send_camera_events(websocket, peer_id, peer, source))
+            tasks.update({controls, events})
+            done, _ = await asyncio.wait({monitor, controls, events}, return_when=asyncio.FIRST_COMPLETED)
+            if monitor in done:
+                close_code = 1008
+            elif controls in done:
+                close_code = controls.result()
+            else:
+                close_code = events.result()
+        except ValueError:
+            close_code = 1008
+        finally:
+            peer = state.get("peer")
+            if peer is not None:
+                peer.stop_preview_frames()
+            for task in tasks:
+                task.cancel()
+            try:
+                await asyncio.wait_for(websocket.close(
+                    code=close_code, reason="Camera WebRTC unavailable" if close_code == 1013
+                    else "Camera access or source changed" if close_code == 1008 else "Camera preview closed",
+                ), timeout=0.5)
+            except (RuntimeError, OSError, asyncio.TimeoutError):
+                pass
+            await asyncio.gather(*tasks, return_exceptions=True)
+            if peer is not None:
+                await self._cleanup_peer(state["peer_id"])
+
+    async def _negotiate_camera_preview(self, websocket, principal, codecs, source, state):
+        try:
+            request = await asyncio.wait_for(receive_preview_signaling(websocket, offer=True), timeout=4)
+        except (ValueError, RecursionError, asyncio.TimeoutError):
+            return 1008
+        if request is None:
+            return 1000
+        sdp, codec = request
+        if codec not in codecs:
+            return 1013
+        peer_id = self._new_peer_id()
+        try:
+            peer = await self._create_native_peer(peer_id, preview_source=source)
+        except (ValueError, ImportError, OSError):
+            return 1013
+        self.peer_connections[peer_id] = peer
+        self.frame_publisher.register_client()
+        self._peer_created_at[peer_id] = time.monotonic()
+        state.update(peer_id=peer_id, peer=peer)
+        try:
+            answer = await asyncio.wait_for(peer.answer(sdp), timeout=4)
+            if preview_sdp_codec(answer["sdp"], offer=False) != codec:
+                raise ValueError("Unexpected negotiated video encoding")
+            if not await self._preview_is_current(principal, source):
+                return 1008
+            sent = await asyncio.wait_for(self._send_signaling_message(
+                websocket, {"type": "answer", "peer_id": peer_id,
+                            "payload": {"type": "answer", "sdp": answer["sdp"]},
+                            "media_capabilities": answer["media_capabilities"]},
+                peer_id=peer_id, phase="camera preview answer"), timeout=0.5)
+        except (ValueError, RuntimeError, asyncio.TimeoutError):
+            return 1013
+        return None if sent else 1000
+
+    async def _preview_is_current(self, principal, source):
+        integration = getattr(self.api_auth_runtime, "camera_preview", None)
+        if not getattr(Parameters, "ENABLE_STREAMING", True) or integration is None:
+            return False
+        if not await asyncio.to_thread(integration.media_generation_is_active, principal.credential_id,
+                                       principal.subject):
+            return False
+        try:
+            return jpeg_video_identity(self.frame_publisher, prefer_osd=Parameters.STREAM_PROCESSED_OSD) == source
+        except ValueError:
+            return False
+
+    async def _monitor_camera_preview(self, principal, source):
+        while await self._preview_is_current(principal, source):
+            await asyncio.sleep(0.25)
+
+    @staticmethod
+    async def _receive_camera_challenges(websocket, peer):
+        recent = deque(maxlen=32)
+        try:
+            while True:
+                payload = await asyncio.wait_for(receive_preview_signaling(websocket, offer=False),
+                                                 timeout=_PREVIEW_CHALLENGE_SECONDS)
+                if payload is None:
+                    return 1000
+                token = payload["token"]
+                if token in recent:
+                    return 1008
+                recent.append(token)
+                peer.update_challenge(token)
+                if "presentation" in payload:
+                    peer.update_presentation(payload["presentation"])
+        except (ValueError, RecursionError, asyncio.TimeoutError):
+            return 1008
+
+    async def _send_camera_events(self, websocket, peer_id, peer, source):
+        expected = source.model_dump()
+        while True:
+            for event in peer.drain_events():
+                kind = event["type"]
+                if kind == "error":
+                    return 1008 if event["stage"] in {"source_changed", "source_ended"} else 1013
+                if kind == "ice-candidate" and not preview_host_candidate(event["payload"]):
+                    continue
+                if kind == "connection-state" and event["state"] not in {"connecting", "connected"}:
+                    continue
+                if kind == "frame-context":
+                    context = event["payload"]["context"]
+                    if any(context.get(field) != value for field, value in expected.items()):
+                        return 1008
+                    if context.get("capture_state") != "fresh" or not context.get("age_bound_token"):
+                        continue
+                try:
+                    if not await asyncio.wait_for(self._send_signaling_message(
+                        websocket, {**event, "peer_id": peer_id}, peer_id=peer_id, phase="camera preview media event"),
+                        timeout=0.5,
+                    ):
+                        return 1000
+                except asyncio.TimeoutError:
+                    return 1013
+            await asyncio.sleep(0.01)
 
     async def _reserve_signaling_slot(self) -> bool:
         """Atomically reserve capacity for one accepted signaling session."""

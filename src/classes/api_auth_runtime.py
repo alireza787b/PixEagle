@@ -1060,7 +1060,7 @@ def _authorize_transport(
     if scheme == "bearer" and credential and credential.startswith(PREVIEW_PREFIX) and runtime.camera_preview:
         context = (normalized_method, path) == ("GET", API_V1_INTEGRATION_CONTEXT_PATH)
         config = (normalized_method, path) == ("GET", API_V1_STREAMING_CLIENT_CONFIG_PATH)
-        video = (normalized_method, path) == ("WEBSOCKET", "/ws/video_feed")
+        video = normalized_method == "WEBSOCKET" and path in {"/ws/video_feed", "/ws/webrtc_signaling"}
         expected_origin = runtime.camera_preview.origin if video else None
         if (not (context or config or video) or has_query or _header_get(headers, "cookie") is not None
                 or _header_get(headers, "origin") != expected_origin):

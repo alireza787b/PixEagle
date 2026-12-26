@@ -49,6 +49,9 @@ def ready_camera(pairing, tmp_path, monkeypatch):
     owner = app.state.fixture_owner
     owner.exposure_policy = APIExposurePolicy("127.0.0.1", "trusted_lan_legacy", (CAMERA,), ("camera.test",))
     owner.api_auth_runtime = replace(owner.api_auth_runtime, camera_preview=CameraIntegration(CAMERA, store))
+    owner.webrtc_manager.exposure_policy = owner.exposure_policy
+    owner.webrtc_manager.api_auth_runtime = owner.api_auth_runtime
+    monkeypatch.setattr(owner.webrtc_manager, "camera_preview_codecs", lambda: [])
     return owner, initial, token, store, now, proposal
 
 
@@ -184,7 +187,9 @@ def test_preview_http_does_not_expand_its_authority(ready_camera, method, path, 
     (VIDEO_PATH, {"Origin": CAMERA, "Cookie": "unrelated=example"}),
     (VIDEO_PATH + "?quality=high", {"Origin": CAMERA}),
     (VIDEO_PATH + "?&&", {"Origin": CAMERA}),
-    ("/ws/webrtc_signaling", {"Origin": CAMERA}),
+    ("/ws/webrtc_signaling", {"Origin": "https://unrelated.test"}),
+    ("/ws/webrtc_signaling", {"Origin": CAMERA, "Cookie": "unrelated=example"}),
+    ("/ws/webrtc_signaling?&&", {"Origin": CAMERA}),
 ])
 def test_preview_ws_requires_camera_origin_and_no_other_inputs(ready_camera, path, extra):
     owner, _, token, _, _, _ = ready_camera
