@@ -3,6 +3,7 @@ from pathlib import Path
 from types import SimpleNamespace
 import os
 import socket
+import threading
 
 import pytest
 
@@ -107,10 +108,22 @@ def test_listener_is_private_and_does_not_accept_shared_parent(tmp_path):
         path.unlink()
 
 
-def test_socket_stream_preserves_header_and_pixels_for_one_active_peer(tmp_path):
+@pytest.fixture
+def listener_ready(monkeypatch):
+    ready = threading.Event()
+
+    def notify_listening(path):
+        listener = private_listener(path)
+        ready.set()
+        return listener
+
+    monkeypatch.setattr('tools.gazebo_camera_provider.private_listener', notify_listening)
+    return ready
+
+
+def test_socket_stream_preserves_header_and_pixels_for_one_active_peer(tmp_path, listener_ready):
     import json
     import struct
-    import threading
     from tools.gazebo_camera_provider import serve
     tmp_path.chmod(0o700)
     path = tmp_path / 'camera.sock'
@@ -124,10 +137,7 @@ def test_socket_stream_preserves_header_and_pixels_for_one_active_peer(tmp_path)
     thread = threading.Thread(target=server)
     thread.start()
     try:
-        import time
-        deadline = time.monotonic() + 2
-        while not path.is_socket() and time.monotonic() < deadline:
-            threading.Event().wait(.005)
+        assert listener_ready.wait(timeout=2)
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as receiver:
             receiver.settimeout(2)
             receiver.connect(str(path))
@@ -210,10 +220,9 @@ def test_camera_info_confirmation_is_original_and_later_change_retires_source(tm
 
 
 @pytest.mark.parametrize('stalled', [False, True])
-def test_receiver_reconnect_requires_new_image_without_restarting_source(tmp_path, stalled):
+def test_receiver_reconnect_requires_new_image_without_restarting_source(tmp_path, stalled, listener_ready):
     import json
     import struct
-    import threading
     import time
     from tools.gazebo_camera_provider import serve
     tmp_path.chmod(0o700)
@@ -231,9 +240,7 @@ def test_receiver_reconnect_requires_new_image_without_restarting_source(tmp_pat
     thread.start()
     first = second = None
     try:
-        deadline = time.monotonic() + 2
-        while not path.is_socket() and time.monotonic() < deadline:
-            threading.Event().wait(.005)
+        assert listener_ready.wait(timeout=2)
         first = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         first.settimeout(.05)
         first.connect(str(path))
