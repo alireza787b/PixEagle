@@ -354,12 +354,13 @@ def probe_managed_sih(
     runtime_override: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Return private readiness state used by status and guarded mutations."""
-    feature_enabled = bool(getattr(Parameters, "ENABLE_MANAGED_SIH", False))
+    camera_only = getattr(getattr(owner, "app_controller", None), "camera_only", False) is True
+    feature_enabled = bool(getattr(Parameters, "ENABLE_MANAGED_SIH", False)) and not camera_only
     runtime = dict(runtime_override) if runtime_override is not None else _runtime_summary(owner)
     probe: Dict[str, Any] = {
         "feature_enabled": feature_enabled,
         "readiness": "unavailable" if feature_enabled else "disabled",
-        "docker_cli_available": shutil.which("docker") is not None,
+        "docker_cli_available": not camera_only and shutil.which("docker") is not None,
         "docker_daemon_accessible": False,
         "docker_server_version": None,
         "image_available": False,
@@ -387,6 +388,9 @@ def probe_managed_sih(
         ],
         "spec": None,
     }
+    if camera_only:
+        probe["reasons"].append("camera_only")
+        return probe
     try:
         spec = load_managed_sih_spec()
     except (OSError, ValueError, json.JSONDecodeError) as exc:
@@ -1459,6 +1463,12 @@ async def managed_sih_action(
     )
     if operation not in {"start", "stop"}:
         raise ValueError(f"Unsupported managed SIH operation: {operation!r}")
+    if getattr(getattr(owner, "app_controller", None), "camera_only", False) is True:
+        return owner._api_v1_error_response(
+            status_code=409, code="camera_only",
+            detail="Managed simulator actions are unavailable in camera-only setup",
+            path=path,
+        )
     if not request.dry_run and request.confirm and not request.idempotency_key:
         return owner._idempotency_key_required_response(
             action_type=action_type,

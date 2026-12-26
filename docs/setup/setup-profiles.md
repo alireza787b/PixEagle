@@ -16,6 +16,41 @@ without making remote backend exposure accidental.
 Clean clones can run from `configs/config_default.yaml` without creating
 `configs/config.yaml`.
 
+## Use PixEagle as a camera on an MDS companion
+
+When local setup detects an MDS companion, choose **Use PixEagle as a camera
+with the existing MDS companion**. Stop the PixEagle runtime before accepting.
+Setup saves the board's camera-only assignment outside the normal PixEagle
+settings. Its browser media remains available with its own configured access
+policy. Aircraft telemetry, following, and simulator lifecycle controls are
+disabled. The assignment persists across normal configuration resets and
+service restarts.
+
+The simulated dashboard below shows video over WebRTC with **Command** blocked
+and **Telemetry** disabled.
+
+![PixEagle displays a simulated camera while aircraft commands and telemetry are unavailable](images/camera-only-sitl.png)
+
+For a headless maintenance session on a grounded companion, use this command
+from the installed PixEagle checkout after stopping PixEagle.
+
+```bash
+sudo python3 src/classes/aircraft_role.py --activate-camera-only
+```
+
+Run the MDS installer with `--resume` if it is waiting for camera-only setup.
+Keep the companion grounded while both installations validate their local
+services. If you permanently remove the MDS aircraft installation, stop
+PixEagle and restore standalone access explicitly.
+
+```bash
+sudo python3 src/classes/aircraft_role.py --restore-standalone
+```
+
+Verify the intended routing and start PixEagle through its normal launcher.
+For a rollback to PixEagle source that predates camera-only setup, keep that
+runtime stopped while the board belongs to MDS.
+
 ## Source Checkout Provenance
 
 Setup profiles configure a host; they do not establish which PixEagle source

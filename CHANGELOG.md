@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Offer camera-only setup on Linux companions with MDS. Keep browser video
+  available while deferring PixEagle aircraft connections and local flight services.
+
 ## Version 7.6.3 (2026-12-10) - Operator controls and guidance corrections
 
 - Keep Start available while arm, airborne or target readiness settles; retry

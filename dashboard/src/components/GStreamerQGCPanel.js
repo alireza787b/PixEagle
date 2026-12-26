@@ -52,7 +52,7 @@ const GStreamerQGCPanel = () => {
     }
   };
 
-  if (!status) return null;
+  if (!status || status.available === false) return null;
 
   const isEnabled = status.enabled;
   const encoderLabel = isEnabled

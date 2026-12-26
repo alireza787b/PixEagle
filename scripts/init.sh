@@ -2062,8 +2062,12 @@ show_summary() {
             summary_status_line "$OPTIONAL_SHORTCUT_STATE" "Bash pixeagle shortcut" "$OPTIONAL_SHORTCUT_DETAIL"
     fi
     echo ""
+    local aircraft_role
+    aircraft_role="$(python3 "$PIXEAGLE_DIR/src/classes/aircraft_role.py" --runtime-role 2>/dev/null || echo standalone)"
     echo -e "   ${CYAN}${BOLD}Next Steps:${NC}"
-    if [[ "$DASHBOARD_DEPS_STATE" == "ready" ]] && [[ "$CONFIG_DEFAULTS_STATE" == "ready" ]] && [[ "$DASHBOARD_ENV_STATE" == "ready" ]]; then
+    if [[ "$aircraft_role" == "pending" ]]; then
+        echo -e "      - Complete camera-only setup for the existing MDS companion before starting PixEagle."
+    elif [[ "$DASHBOARD_DEPS_STATE" == "ready" ]] && [[ "$CONFIG_DEFAULTS_STATE" == "ready" ]] && [[ "$DASHBOARD_ENV_STATE" == "ready" ]]; then
         echo -e "      1. Local verification: ${BOLD}cd $project_cmd_dir && make demo${NC} (bundled video; no PX4 commands)"
         echo -e "      2. Manual configured runtime: ${BOLD}cd $project_cmd_dir && make run${NC}"
         echo -e "      3. Manual background runtime: ${BOLD}cd $project_cmd_dir && bash scripts/run.sh --no-attach${NC}"
@@ -2080,13 +2084,15 @@ show_summary() {
     echo -e "      - Guided authenticated network lab: ${BOLD}cd $project_cmd_dir && make quick-browser-demo LAN_HOST=<device-ip>${NC}"
     echo -e "        ${DIM}Both ask for credentials; Enter keeps admin/admin. Generated mode creates a one-time password handoff.${NC}"
     echo ""
-    echo -e "   ${CYAN}${BOLD}PX4 Connection:${NC}"
-    echo -e "      - Route the same vehicle MAVLink stream to ${BOLD}127.0.0.1:14540${NC} (MAVSDK)"
-    echo -e "        and ${BOLD}127.0.0.1:14569${NC} (MAVLink2REST input)."
-    echo -e "      - PixEagle starts both local consumers; it does not configure the PX4 UART/network source or router."
-    echo -e "      - The upstream MAVSDK Server listens on ${BOLD}0.0.0.0:50051${NC}; block that port on untrusted interfaces."
-    echo -e "      - Guide: ${BOLD}docs/drone-interface/04-infrastructure/port-configuration.md${NC}"
-    echo ""
+    if [[ "$aircraft_role" == "standalone" ]]; then
+        echo -e "   ${CYAN}${BOLD}PX4 Connection:${NC}"
+        echo -e "      - Route the same vehicle MAVLink stream to ${BOLD}127.0.0.1:14540${NC} (MAVSDK)"
+        echo -e "        and ${BOLD}127.0.0.1:14569${NC} (MAVLink2REST input)."
+        echo -e "      - PixEagle starts both local consumers; it does not configure the PX4 UART/network source or router."
+        echo -e "      - The upstream MAVSDK Server listens on ${BOLD}0.0.0.0:50051${NC}; block that port on untrusted interfaces."
+        echo -e "      - Guide: ${BOLD}docs/drone-interface/04-infrastructure/port-configuration.md${NC}"
+        echo ""
+    fi
     echo -e "   ${YELLOW}${BOLD}Add or change optional capabilities later:${NC}"
     echo -e "      - dlib: ${BOLD}bash scripts/setup/install-dlib.sh${NC}"
     echo -e "      - GStreamer: ${BOLD}bash scripts/setup/build-opencv.sh${NC}, then ${BOLD}make check-gstreamer-runtime${NC}"
@@ -2455,6 +2461,18 @@ run_post_setup_onboarding() {
         return 0
     fi
     pixeagle_has_interactive_input || return 0
+    local role_tool="$PIXEAGLE_DIR/src/classes/aircraft_role.py"
+    if python3 "$role_tool" --mds-present && [[ "$(python3 "$role_tool")" == "standalone" ]]; then
+        if ! ask_yes_no "        Use PixEagle as a camera with the existing MDS companion? [y/N]: " n; then
+            log_info "Camera setup was deferred. Re-run setup to review the choice."
+            return 0
+        fi
+        if [[ "$EUID" == 0 ]]; then
+            python3 "$role_tool" --activate-camera-only || return 1
+        else
+            sudo python3 "$role_tool" --activate-camera-only || return 1
+        fi
+    fi
     if ! configure_service_autostart; then
         log_warn "Optional service onboarding did not complete"
         log_detail "Core setup remains usable; retry later with: sudo bash scripts/service/install.sh"
@@ -2531,8 +2549,17 @@ main() {
     setup_nodejs
     install_dashboard_deps
     setup_configs
-    setup_mavsdk_server
-    setup_mavlink2rest
+    local role
+    role="$(python3 "$PIXEAGLE_DIR/src/classes/aircraft_role.py" --runtime-role)" || return 1
+    if [[ "$role" == "standalone" ]]; then
+        setup_mavsdk_server
+        setup_mavlink2rest
+    else
+        MAVSDK_BINARY_STATE="skipped"
+        MAVSDK_BINARY_DETAIL="aircraft setup handled separately"
+        MAVLINK2REST_BINARY_STATE="skipped"
+        MAVLINK2REST_BINARY_DETAIL="aircraft setup handled separately"
+    fi
     setup_classic_tracker_artifacts
 
     if [[ "$CONFIG_DEFAULTS_STATE" != "ready" ]]; then

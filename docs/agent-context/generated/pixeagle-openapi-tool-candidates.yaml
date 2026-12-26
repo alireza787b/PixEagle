@@ -27,7 +27,7 @@ source:
   - file: src/classes/api_legacy_follower_routes.py
     sha256: ce5d06343ea511dff6cc8f23c0cf49faff393339a05334f2b3e161c2fd3a6f72
   - file: src/classes/api_legacy_gstreamer_routes.py
-    sha256: 298bdbcf949365ab842f077c34bc6795697ff5d59a3c26c1a64eed7d5d85427b
+    sha256: 91bcb535e8d380a3aa1b7097b2c70ddf739ae2359e9ccc69f39698d74c6c44d1
   - file: src/classes/api_legacy_media_routes.py
     sha256: 596ea7e4fbe2d0f61b436203fc81a350c486ebf1cb38a30b104fba38a3e2444a
   - file: src/classes/api_legacy_model_routes.py
@@ -75,7 +75,7 @@ source:
   - file: src/classes/api_v1_sitl.py
     sha256: c37ab503f9fede8cd668dc4d0617e8fe1c15d3644b97449618ffe1a45b87dbc5
   - file: src/classes/managed_sih.py
-    sha256: cff925d81c306836f8f3792595a08bf68328be5d48a7524a4e019a5c37b446ce
+    sha256: 0a3dfe3dc87be34d893a0bafbf042ffb9f3b9fff355e4756d6d1a24c80798c1f
   - file: src/classes/api_exposure_policy.py
     sha256: 93b73a88b924fc0be8dc7c91d7837e0ff65aa87381e4a0d9b03d338bb6ce8868
   - file: src/classes/api_auth_runtime.py

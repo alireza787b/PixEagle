@@ -19,9 +19,10 @@ class TelemetryHandler:
         self.host = Parameters.UDP_HOST
         self.port = Parameters.UDP_PORT
         self.send_rate = Parameters.TELEMETRY_SEND_RATE
-        self.enable_udp = Parameters.ENABLE_UDP_STREAM
+        camera_only = getattr(app_controller, "camera_only", False) is True
+        self.enable_udp = Parameters.ENABLE_UDP_STREAM and not camera_only
 
-        self.udp_socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.udp_socket = None if camera_only else socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.server_address = (self.host, self.port)
         self.send_interval = 1.0 / self.send_rate  # Convert rate to interval in seconds
 

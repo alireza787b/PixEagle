@@ -38,6 +38,7 @@ from classes.command_preview import (
     PX4_EXECUTION_MODE,
 )
 from classes.offboard_commander import OffboardCommander
+from classes.aircraft_role import runtime_role
 from classes.video_handler import VideoHandler
 from classes.trackers.csrt_tracker import CSRTTracker  # Import other trackers as necessary
 from classes.segmentor import Segmentor
@@ -120,6 +121,10 @@ class AppController:
         Initializes the AppController with necessary components and starts the FastAPI handler.
         Also sets up flags for both classic and smart tracking modes.
         """
+        role = runtime_role()
+        if role == "pending":
+            raise RuntimeError("Complete PixEagle camera-only setup for the existing MDS companion")
+        self.camera_only = role == "camera_only"
         logging.debug("Initializing AppController...")
         self._startup_component_lock = threading.Lock()
         self._startup_components: Dict[str, Dict[str, Any]] = {}
@@ -168,7 +173,7 @@ class AppController:
             mavlink_port=Parameters.MAVLINK_PORT,
             polling_interval=Parameters.MAVLINK_POLLING_INTERVAL,
             data_points=Parameters.MAVLINK_DATA_POINTS,
-            enabled=Parameters.MAVLINK_ENABLED
+            enabled=Parameters.MAVLINK_ENABLED and not self.camera_only
         )
         
         # Initialize frame preprocessor if enabled
@@ -179,7 +184,7 @@ class AppController:
         
         # External workers start only after every synchronous controller
         # component, including the API handler, has been constructed.
-        if Parameters.MAVLINK_ENABLED:
+        if self.mavlink_data_manager.enabled:
             self._set_startup_component(
                 "mavlink_telemetry",
                 "initializing",
@@ -238,8 +243,11 @@ class AppController:
             )
 
         from classes.camera_runtime import CameraRuntime
+        camera_settings = getattr(Parameters, "GimbalTracker", {})
+        if self.camera_only:
+            camera_settings = {**camera_settings, "ENABLED": False, "CONTROL_ENABLED": False}
         self.camera_runtime = CameraRuntime(
-            self, getattr(Parameters, "GimbalTracker", {}),
+            self, camera_settings,
             phase_stale_s=self.mavlink_data_manager.stale_timeout_s,
         )
         if self.camera_runtime.transition_views_enabled:
@@ -340,27 +348,19 @@ class AppController:
         self.segmentation_selection_frame = None
         self.segmentation_selection_detections = ()
 
-        # Initialize PX4 interface and following mode components
-        try:
-            self.px4_interface = PX4InterfaceManager(
-                app_controller=self,
-                on_connection_lost=self._handle_px4_connection_loss,
-            )
-            self._set_startup_component(
-                "px4_interface",
-                "ready",
-                "initialized_disconnected",
-            )
-        except Exception as exc:
-            self.px4_interface = None
-            self._set_startup_component(
-                "px4_interface",
-                "degraded",
-                f"{type(exc).__name__}: {exc}",
-            )
-            logging.exception(
-                "PX4 interface startup failed; all flight commands remain unavailable"
-            )
+        self.px4_interface = None
+        if self.camera_only:
+            self._set_startup_component("px4_interface", "disabled", "camera_only")
+        else:
+            try:
+                self.px4_interface = PX4InterfaceManager(
+                    app_controller=self,
+                    on_connection_lost=self._handle_px4_connection_loss,
+                )
+                self._set_startup_component("px4_interface", "ready", "initialized_disconnected")
+            except Exception as exc:
+                self._set_startup_component("px4_interface", "degraded", f"{type(exc).__name__}: {exc}")
+                logging.exception("PX4 interface startup failed; all flight commands remain unavailable")
         self._active_following_controller = self.px4_interface
         self.follower = None
         self.setpoint_sender = None
@@ -421,7 +421,7 @@ class AppController:
         
         # Initialize GStreamer streaming if enabled
         self.gstreamer_handler = None
-        if Parameters.ENABLE_GSTREAMER_STREAM:
+        if Parameters.ENABLE_GSTREAMER_STREAM and not self.camera_only:
             try:
                 candidate_gstreamer_handler = GStreamerHandler()
                 if candidate_gstreamer_handler.initialize_stream():
@@ -611,7 +611,7 @@ class AppController:
 
     def _start_degradable_background_workers(self) -> None:
         """Start optional workers after synchronous construction has completed."""
-        if Parameters.MAVLINK_ENABLED:
+        if Parameters.MAVLINK_ENABLED and not getattr(self, "camera_only", False):
             try:
                 self.mavlink_data_manager.start_polling()
                 self.mavlink_data_manager.register_offboard_exit_callback(
@@ -3523,6 +3523,8 @@ class AppController:
         async with self._follower_state_lock:
             if self.shutdown_flag:
                 raise RuntimeError("Application is shutting down")
+            if self.px4_interface is None:
+                raise RuntimeError("Aircraft connection is unavailable")
             if self.following_active:
                 # A viewer must not restart/reconfigure telemetry for a running
                 # follow session. Identity reading itself sends no commands.

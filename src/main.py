@@ -7,6 +7,7 @@ import logging
 os.environ.setdefault("YOLO_AUTOINSTALL", "False")
 
 from classes.flow_controller import FlowController
+from classes.aircraft_role import aircraft_start_transaction
 from classes.runtime_logging import configure_runtime_logging
 
 def main():
@@ -18,7 +19,8 @@ def main():
     logging.info("PixEagle runtime logging session active: %s", manifest["run_id"])
     logging.debug("Starting main application...")
 
-    flow_controller = FlowController()
+    with aircraft_start_transaction():
+        flow_controller = FlowController()
     flow_controller.main_loop()
     return flow_controller.get_process_exit_code(default=0)
 
