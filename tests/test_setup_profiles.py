@@ -2639,11 +2639,15 @@ def test_python_requirements_are_role_based_and_stale_paths_removed():
         "\nlap",
         "pnnx",
         "pytest",
-        "httpx",
         "ipython",
     ]
     for term in forbidden_core_terms:
         assert term not in core
+
+    for package in ("Authlib", "joserfc", "httpx"):
+        requirements = [line for line in core.splitlines() if line.startswith(package + " ")]
+        assert len(requirements) == 1
+        assert requirements[0].endswith('python_version >= "3.11"')
 
     assert "ultralytics" in ai
     assert "\nlap" in ai

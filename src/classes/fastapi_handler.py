@@ -2138,7 +2138,8 @@ class FastAPIHandler:
             if pending is None or pending["operation_id"] != str(data.operation_id):
                 raise ValueError("The camera proposal has changed")
             camera.require_current_consent(pending)
-            result = camera.store.approve(data.operation_id, administrator=principal.subject, accept=data.accept)
+            result = camera.store.approve(data.operation_id, administrator=principal.subject, accept=data.accept,
+                                         sign_in=data.sign_in)
         except (OSError, ValueError):
             raise HTTPException(409, "The camera proposal is no longer available. Review it in MDS.") from None
         response.headers["Cache-Control"] = "no-store"

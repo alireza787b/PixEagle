@@ -103,7 +103,7 @@ class _SignInRecord(_Record):
 
 
 class _SignInState(_Record):
-    version: Literal[1] = 1
+    version: Literal[2] = 2
     pending: _SignInRecord | None = None
     approved: _SignInRecord | None = None
 
@@ -166,17 +166,30 @@ class CameraPairingStore:
         if state.grant is None:
             return None
         proposal = state.grant.proposal
-        pending = sign_in.pending
-        if (pending is not None and pending.operation_id == proposal.operation_id
-                and pending.binding == proposal.binding and proposal.kind == "connect"
-                and pending.revision == proposal.expected_revision + 1):
-            return pending.model_copy(update={"approved_at": state.grant.approved_at})
         approved = sign_in.approved
-        if (approved is not None and approved.binding == proposal.binding and approved.revision <= state.revision
+        if (approved is not None and approved.approved_at is not None and approved.binding == proposal.binding
+                and approved.revision <= state.revision
                 and approved.approved_at == state.grant.approved_at
                 and (proposal.kind == "rotate" or approved.operation_id == proposal.operation_id)):
             return approved
         return None
+
+    @staticmethod
+    def _pending_sign_in(sign_in, proposal):
+        pending = sign_in.pending
+        if (pending is not None and pending.approved_at is None and pending.operation_id == proposal.operation_id
+                and pending.binding == proposal.binding and pending.revision == proposal.expected_revision + 1):
+            return pending
+        return None
+
+    def _receipt(self, state, operation_id):
+        receipt = self._status(state, operation_id)
+        grant = state.grant
+        if (receipt["state"] == "approved" and grant is not None and grant.proposal.kind == "connect"
+                and grant.proposal.operation_id == operation_id
+                and self._current_sign_in(state, self._load_sign_in()) is not None):
+            receipt["sign_in_approved"] = True
+        return receipt
 
     def _status(self, state, operation_id):
         if state.last_operation_id == operation_id:
@@ -189,7 +202,7 @@ class CameraPairingStore:
 
     def status(self, operation_id):
         with self.lock:
-            return self._status(self._load(), operation_id)
+            return self._receipt(self._load(), operation_id)
 
     def revision(self):
         with self.lock:
@@ -201,11 +214,10 @@ class CameraPairingStore:
             now = self.clock()
             if state.last_operation_id == proposal.operation_id:
                 # A terminal operation can be read back and never performed again.
-                return self._status(state, proposal.operation_id)
+                return self._receipt(state, proposal.operation_id)
             if state.pending is not None and state.pending.operation_id == proposal.operation_id:
-                staged_sign_in = self._load_sign_in().pending if proposal.kind == "connect" else None
-                registration = (staged_sign_in.registration if staged_sign_in is not None
-                                and staged_sign_in.operation_id == proposal.operation_id else None)
+                staged_sign_in = self._pending_sign_in(self._load_sign_in(), state.pending) if proposal.kind == "connect" else None
+                registration = staged_sign_in.registration if staged_sign_in is not None else None
                 if state.pending != proposal.model_copy(update={"sign_in": None}) or registration != proposal.sign_in:
                     raise CameraPairingConflict("This camera proposal has changed")
                 return self._status(state, proposal.operation_id)
@@ -237,26 +249,35 @@ class CameraPairingStore:
             pending = self._load().pending
             if pending is None or pending.kind != "connect" or pending.expires_at <= self.clock():
                 return None
-            sign_in = self._load_sign_in().pending
+            sign_in = self._pending_sign_in(self._load_sign_in(), pending)
             return {
                 "operation_id": str(pending.operation_id),
                 "comparison": pending.operation_id.hex[:6].upper(),
                 "binding": pending.binding.model_dump(mode="json"),
                 "expires_at": pending.expires_at,
-                **({"sign_in": True} if sign_in is not None and sign_in.operation_id == pending.operation_id
-                    and sign_in.binding == pending.binding else {}),
+                **({"sign_in": True} if sign_in is not None else {}),
             }
 
-    def approve(self, operation_id, *, administrator: str, accept: bool):
+    def approve(self, operation_id, *, administrator: str, accept: bool, sign_in: bool | None = None):
         with self.lock:
             state = self._load()
             proposal = self._require_pending(state, operation_id, "connect")
+            registration = self._pending_sign_in(self._load_sign_in(), proposal)
+            if sign_in is not (True if registration is not None else None):
+                raise CameraPairingConflict("Review the current camera and station sign-in permissions")
             grant = _CameraGrant(
                 proposal=proposal,
                 approved_by=administrator, approved_at=int(self.clock()),
             ) if accept else state.grant
-            return self._finish(state, operation_id, "approved" if accept else "declined",
-                                grant=grant, pairing_id=proposal.binding.pairing_id)
+            result = self._finish(state, operation_id, "approved" if accept else "declined",
+                                  grant=grant, pairing_id=proposal.binding.pairing_id)
+            if accept and registration is not None:
+                try:
+                    confirmed = registration.model_copy(update={"approved_at": grant.approved_at})
+                    self._save_sign_in(_SignInState(approved=confirmed))
+                except OSError:
+                    pass  # The preview remains approved without a station sign-in receipt.
+            return result
 
     def confirm_rotation(self, operation_id):
         with self.lock:
@@ -266,10 +287,6 @@ class CameraPairingStore:
             proposal = self._require_pending(state, operation_id, "rotate")
             if state.grant is None or state.grant.proposal.binding != proposal.binding:
                 raise CameraPairingConflict("The station approval changed")
-            sign_in = self._load_sign_in()
-            current = self._current_sign_in(state, sign_in)
-            if current is not None and current != sign_in.approved:
-                self._save_sign_in(_SignInState(approved=current))
             grant = state.grant.model_copy(update={"proposal": proposal})
             return self._finish(state, operation_id, "approved", grant=grant, pairing_id=proposal.binding.pairing_id)
 

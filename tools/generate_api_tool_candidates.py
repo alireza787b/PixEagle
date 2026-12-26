@@ -27,6 +27,8 @@ API_V1_CONTRACTS = PROJECT_ROOT / "src" / "classes" / "api_v1_contracts.py"
 API_V1_PATHS = PROJECT_ROOT / "src" / "classes" / "api_v1_paths.py"
 API_V1_ACTIONS = PROJECT_ROOT / "src" / "classes" / "api_v1_actions.py"
 API_V1_AUTH_ROUTES = PROJECT_ROOT / "src" / "classes" / "api_v1_auth_routes.py"
+API_V1_CAMERA_SIGN_IN = PROJECT_ROOT / "src" / "classes" / "api_v1_camera_sign_in.py"
+CAMERA_SIGN_IN = PROJECT_ROOT / "src" / "classes" / "camera_sign_in.py"
 API_V1_LOG_ROUTES = PROJECT_ROOT / "src" / "classes" / "api_v1_log_routes.py"
 API_LEGACY_CONTROL_ROUTES = (
     PROJECT_ROOT / "src" / "classes" / "api_legacy_control_routes.py"
@@ -89,6 +91,8 @@ ROUTE_SOURCE_FILES = (
     API_V1_PATHS,
     API_V1_ACTIONS,
     API_V1_AUTH_ROUTES,
+    API_V1_CAMERA_SIGN_IN,
+    CAMERA_SIGN_IN,
     API_V1_LOG_ROUTES,
     API_LEGACY_CONTROL_ROUTES,
     CONFIG_SYNC,
@@ -501,11 +505,17 @@ def _route_key(method: str, path: str) -> tuple[str, str]:
     return (str(method).upper(), str(path))
 
 
+def _camera_sign_in_path(path: str) -> bool:
+    root = "/api/v1/integration/sign-in"
+    return path == root or path.startswith(root + "/")
+
+
 def _sensitive_candidate_path(path: str) -> bool:
     return (
         path == "/api/v1/actions/{action_id}"
         or path.startswith("/api/v1/actions/")
         or path.startswith("/api/v1/auth/")
+        or _camera_sign_in_path(path)
         or path.startswith("/api/v1/sitl/injections/")
     )
 
@@ -821,7 +831,7 @@ def _classify_candidate(
 ) -> dict[str, Any]:
     method = route["method"]
     path = route["path"]
-    read_only = method == "GET"
+    read_only = method == "GET" and not _camera_sign_in_path(path)
     typed_api_contract = _typed_contract(route)
     eligible = (
         path in _read_only_eligible_paths()
@@ -951,12 +961,12 @@ def _classify_candidate(
                 "PX4 observation evidence gate",
             ]
         )
-    elif path.startswith("/api/v1/auth/"):
+    elif path.startswith("/api/v1/auth/") or _camera_sign_in_path(path):
         risk_class = "auth_session_boundary"
         sensitivity = "session_auth"
         side_effects = (
             "none_expected"
-            if read_only
+            if read_only or method == "HEAD"
             else "creates_or_revokes_browser_session_state"
         )
         blocked_reasons.extend(

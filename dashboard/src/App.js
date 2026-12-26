@@ -14,7 +14,7 @@ import ModelsPage from './pages/ModelsPage';
 import LogsPage from './pages/LogsPage';
 import ValidationPage from './pages/ValidationPage';
 import { ThemeProvider, ThemeContext } from './context/ThemeContext';
-import { AuthSessionProvider } from './context/AuthSessionContext';
+import { AuthSessionProvider, useAuthSession } from './context/AuthSessionContext';
 import { PendingRestartProvider } from './context/PendingRestartContext';
 import { installFrontendErrorReporter } from './services/frontendErrorReporter';
 
@@ -52,6 +52,7 @@ const router = createBrowserRouter([
 
 const AppContent = () => {
   const { theme } = useContext(ThemeContext);
+  const { delegated } = useAuthSession();
 
   useEffect(() => installFrontendErrorReporter(), []);
 
@@ -65,7 +66,7 @@ const AppContent = () => {
     <MuiThemeProvider theme={muiTheme}>
       <CssBaseline />
       <AuthGate>
-        <PendingRestartProvider>
+        <PendingRestartProvider key={delegated ? 'station-viewer' : 'native'} enabled={!delegated}>
           <RouterProvider router={router} future={{ v7_startTransition: true }} />
         </PendingRestartProvider>
       </AuthGate>

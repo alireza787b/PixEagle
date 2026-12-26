@@ -16,6 +16,7 @@ const AuthStatusMenu = () => {
   const [accountOpen, setAccountOpen] = useState(false);
   const {
     authenticated,
+    delegated,
     principal,
     usesBrowserSession,
     logout,
@@ -41,7 +42,7 @@ const AuthStatusMenu = () => {
     return null;
   }
 
-  const label = principal?.subject || principal?.role || 'operator';
+  const label = delegated ? 'MDS Viewer' : (principal?.subject || principal?.role || 'operator');
 
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 0.25, sm: 0.5 }, minWidth: 0 }}>
@@ -49,8 +50,8 @@ const AuthStatusMenu = () => {
         <Chip
           icon={<AccountCircleIcon />}
           label={<Typography variant="caption" noWrap>{label}</Typography>}
-          onClick={() => setAccountOpen(true)}
-          aria-label={`Manage account for ${label}`}
+          onClick={delegated ? undefined : () => setAccountOpen(true)}
+          aria-label={delegated ? label : `Manage account for ${label}`}
           size="small"
           color="default"
           variant="outlined"
@@ -79,10 +80,7 @@ const AuthStatusMenu = () => {
           </IconButton>
         </span>
       </Tooltip>
-      <AccountManagementDialog
-        open={accountOpen}
-        onClose={() => setAccountOpen(false)}
-      />
+      {!delegated && <AccountManagementDialog open={accountOpen} onClose={() => setAccountOpen(false)} />}
     </Box>
   );
 };

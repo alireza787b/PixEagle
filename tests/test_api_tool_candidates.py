@@ -67,6 +67,8 @@ def test_api_tool_candidate_inventory_is_non_callable():
         "src/classes/api_v1_paths.py",
         "src/classes/api_v1_actions.py",
         "src/classes/api_v1_auth_routes.py",
+        "src/classes/api_v1_camera_sign_in.py",
+        "src/classes/camera_sign_in.py",
         "src/classes/api_v1_log_routes.py",
         "src/classes/api_legacy_control_routes.py",
         "src/classes/config_sync.py",
@@ -118,6 +120,8 @@ def test_api_tool_candidate_inventory_is_non_callable():
         "configs/follower_commands.yaml": 64,
         "configs/tracker_schemas.yaml": 64,
         "src/classes/api_v1_auth_routes.py": 64,
+        "src/classes/api_v1_camera_sign_in.py": 64,
+        "src/classes/camera_sign_in.py": 64,
         "src/classes/api_v1_log_routes.py": 64,
         "src/classes/api_legacy_control_routes.py": 64,
         "src/classes/config_sync.py": 64,
@@ -175,7 +179,7 @@ def test_api_tool_candidate_inventory_is_non_callable():
     assert inventory["summary"]["disposition_coverage_complete"] is True
     assert disposition["complete"] is True
     assert disposition["approved_for_review_only"] == 8
-    assert disposition["blocked"] == 56
+    assert disposition["blocked"] == 60
     assert disposition["deferred"] == 5
     assert (
         disposition["valid_disposition_count"]
@@ -401,6 +405,10 @@ def test_auth_routes_are_blocked_from_mcp_promotion():
         ("GET", "/api/v1/auth/session"),
         ("POST", "/api/v1/auth/login"),
         ("POST", "/api/v1/auth/logout"),
+        ("HEAD", "/api/v1/integration/sign-in"),
+        ("GET", "/api/v1/integration/sign-in"),
+        ("POST", "/api/v1/integration/sign-in/callback"),
+        ("GET", "/api/v1/integration/sign-in/finish"),
     }
 
     for route in blocked_routes:
@@ -458,6 +466,10 @@ def test_api_tool_candidate_summary_matches_current_api_v1_inventory():
         ("POST", "/api/v1/actions/config-apply"),
         ("POST", "/api/v1/actions/osd-set"),
         ("GET", "/api/v1/integration/context"),
+        ("HEAD", "/api/v1/integration/sign-in"),
+        ("GET", "/api/v1/integration/sign-in"),
+        ("POST", "/api/v1/integration/sign-in/callback"),
+        ("GET", "/api/v1/integration/sign-in/finish"),
         ("GET", "/api/v1/camera-pairing"),
         ("POST", "/api/v1/camera-pairing"),
         ("GET", "/api/v1/integration/following"),
@@ -522,10 +534,10 @@ def test_api_tool_candidate_summary_matches_current_api_v1_inventory():
         for candidate in inventory["candidates"]
     }
 
-    assert inventory["summary"]["api_v1_routes"] == 69
-    assert inventory["summary"]["candidate_count"] == 69
-    assert len(inventory["candidates"]) == 69
-    assert inventory["summary"]["blocked_or_guarded_candidates"] == 61
+    assert inventory["summary"]["api_v1_routes"] == 73
+    assert inventory["summary"]["candidate_count"] == 73
+    assert len(inventory["candidates"]) == 73
+    assert inventory["summary"]["blocked_or_guarded_candidates"] == 65
     assert candidate_routes == expected_routes
     assert all(path.startswith("/api/v1/") for _method, path in candidate_routes)
     assert inventory["promotion_path"][-1] == "MCP tools/list and tools/call exposure"

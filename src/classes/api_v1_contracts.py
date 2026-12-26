@@ -747,6 +747,7 @@ class APIAuthSessionResponse(BaseModel):
     authenticated: bool
     auth_mode: str
     principal: APIAuthPrincipal
+    delegated: bool = False
     csrf_required: bool = True
     csrf_header_name: str
     csrf_token: Optional[str] = None

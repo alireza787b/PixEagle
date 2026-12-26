@@ -52,10 +52,16 @@ test.each([
 });
 
 test('discloses station viewer sign-in before asking for approval', async () => {
-  apiFetchJson.mockResolvedValueOnce({ pending: { ...pending, sign_in: true } });
+  apiFetchJson.mockResolvedValueOnce({ pending: { ...pending, sign_in: true } }).mockResolvedValueOnce({
+    state: 'approved', operation_id: pending.operation_id, revision: 1,
+  });
   render(<CameraPairingPage />);
   expect(await screen.findByText(/signed-in MDS users can also open PixEagle as Viewers/i)).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Allow camera' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Allow camera' }));
+  expect(await screen.findByText(/approved/i)).toBeVisible();
+  expect(apiFetchJson).toHaveBeenLastCalledWith(endpoints.cameraPairing, expect.objectContaining({
+    method: 'POST', body: JSON.stringify({ operation_id: pending.operation_id, accept: true, sign_in: true }),
+  }));
 });
 
 test.each([

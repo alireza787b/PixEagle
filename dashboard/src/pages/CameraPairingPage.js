@@ -62,7 +62,8 @@ function CameraReview() {
     try {
       const result = await apiFetchJson(endpoints.cameraPairing, {
         method: 'POST',
-        body: JSON.stringify({ operation_id: pending.operation_id, accept }),
+        body: JSON.stringify({ operation_id: pending.operation_id, accept,
+          ...(pending.sign_in === true ? { sign_in: true } : {}) }),
       });
       const expected = accept ? 'approved' : 'declined';
       const confirmed = result?.operation_id === pending.operation_id && result.state === expected;

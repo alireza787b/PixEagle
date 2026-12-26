@@ -22,6 +22,7 @@ const AuthSessionContext = createContext(null);
 const initialSessionState = {
   authMode: null,
   authenticated: false,
+  delegated: false,
   principal: null,
   csrfRequired: false,
   csrfHeaderName: null,
@@ -32,6 +33,7 @@ const initialSessionState = {
 const normalizeSession = (session) => ({
   authMode: session?.auth_mode || session?.authMode || null,
   authenticated: Boolean(session?.authenticated),
+  delegated: session?.delegated === true,
   principal: session?.principal || null,
   csrfRequired: Boolean(session?.csrf_required ?? session?.csrfRequired),
   csrfHeaderName: session?.csrf_header_name || session?.csrfHeaderName || null,

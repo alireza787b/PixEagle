@@ -52,6 +52,7 @@ export const setDashboardAuthSession = (session) => {
   authSessionState = {
     authMode: session?.auth_mode || session?.authMode || null,
     authenticated: Boolean(session?.authenticated),
+    ...(session?.delegated === true ? { delegated: true } : {}),
     principal: session?.principal || null,
     csrfRequired: Boolean(session?.csrf_required ?? session?.csrfRequired),
     csrfHeaderName: session?.csrf_header_name || session?.csrfHeaderName || getConfiguredCsrfHeaderName(),

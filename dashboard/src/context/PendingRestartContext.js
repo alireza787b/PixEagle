@@ -59,6 +59,7 @@ const validateRuntimeStatus = (runtimeStatus) => {
 
 export const PendingRestartProvider = ({
   children,
+  enabled = true,
   statusPollIntervalMs = STATUS_POLL_INTERVAL_MS,
   reconnectInitialDelayMs = RECONNECT_INITIAL_DELAY_MS,
   reconnectPollIntervalMs = RECONNECT_POLL_INTERVAL_MS,
@@ -90,6 +91,7 @@ export const PendingRestartProvider = ({
   }, []);
 
   const refreshRuntimeStatus = useCallback(async () => {
+    if (!enabled) return null;
     if (mountedRef.current) {
       setStatusLoading(true);
     }
@@ -109,10 +111,10 @@ export const PendingRestartProvider = ({
         setStatusLoading(false);
       }
     }
-  }, [loadRuntimeStatus]);
+  }, [enabled, loadRuntimeStatus]);
 
   useEffect(() => {
-    if (restarting) return undefined;
+    if (!enabled || restarting) return undefined;
 
     refreshRuntimeStatus().catch(() => {});
     if (!Number.isFinite(statusPollIntervalMs) || statusPollIntervalMs <= 0) {
@@ -123,7 +125,7 @@ export const PendingRestartProvider = ({
       refreshRuntimeStatus().catch(() => {});
     }, statusPollIntervalMs);
     return () => clearInterval(interval);
-  }, [refreshRuntimeStatus, restarting, statusPollIntervalMs]);
+  }, [enabled, refreshRuntimeStatus, restarting, statusPollIntervalMs]);
 
   const pendingRestart = isSystemRestartPending(runtimeStatus);
   const statusUnavailable = runtimeStatus === null && Boolean(error);
@@ -134,9 +136,10 @@ export const PendingRestartProvider = ({
   const manualRestartActionAvailable = runtimeStatus?.restart_action?.available === true;
 
   const requestRestartConfirmation = useCallback(() => {
+    if (!enabled) return;
     setConfirmationOpen(true);
     refreshRuntimeStatus().catch(() => {});
-  }, [refreshRuntimeStatus]);
+  }, [enabled, refreshRuntimeStatus]);
 
   const closeRestartConfirmation = useCallback(() => {
     setConfirmationOpen(false);

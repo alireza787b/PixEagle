@@ -22,6 +22,7 @@ PREVIEW_CAPABILITY = "camera.preview.v1"
 class CameraConsentRequest(_Record):
     operation_id: UUID4
     accept: bool = Field(strict=True)
+    sign_in: bool | None = Field(default=None, strict=True)
 
 
 class CameraConsentPreview(_Record):

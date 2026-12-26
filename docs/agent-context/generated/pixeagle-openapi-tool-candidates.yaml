@@ -5,17 +5,21 @@ source:
   primary_file: src/classes/fastapi_handler.py
   files:
   - file: src/classes/fastapi_handler.py
-    sha256: 510947fcae2ae4f8973bdf3b63a30af4ff6c1326787986d46f1ca5629c62bc8b
+    sha256: e7a54fa8eeaffe0b19dbdaf3edd93b9689b5f3c35d469c490bc5fd2250d4e36e
   - file: src/classes/fastapi_api_v1_routes.py
     sha256: e78a4f44f9abf808602a866c81addf277ee0f599864b6b2f24417f16f47fb631
   - file: src/classes/api_v1_contracts.py
-    sha256: 9d85471371fd5eff483a913c573e138b6f888b73bc823299e6cb6188f9549cac
+    sha256: 552272f8630a400ba0edd59466a85f304a6ef7f7be8735de6b4482b117906793
   - file: src/classes/api_v1_paths.py
     sha256: 3dfc2706f5f17bd616f203290bc822b165d2d1a04fc0ed1641310b1feb2609b4
   - file: src/classes/api_v1_actions.py
     sha256: 20e992b6e9c27956c9c6d632cd4573b1f3ea741a2ef07eaddf48191baf10ecd2
   - file: src/classes/api_v1_auth_routes.py
-    sha256: 34f3801ca9e95ea75d31b75db5790eec0466325385c48321269612fae53f30be
+    sha256: 4c84a8427ababfefe0a14d4356d56d420832faf72e7a7a611dbbf505915dfdab
+  - file: src/classes/api_v1_camera_sign_in.py
+    sha256: 2e9a336e7011a89c6d0968798589c0bf9df460ccea34022b6c2a0ad56b7d7c41
+  - file: src/classes/camera_sign_in.py
+    sha256: a7c60db00943c1b27e749dacbbb5de5011db3d61a75c40f90202ecda3fdc93aa
   - file: src/classes/api_v1_log_routes.py
     sha256: 44c7c6d13448504340b2bf862c07befd8178236c67cbf856cdb52daae7541ee5
   - file: src/classes/api_legacy_control_routes.py
@@ -93,6 +97,8 @@ generated_from:
 - src/classes/api_v1_paths.py
 - src/classes/api_v1_actions.py
 - src/classes/api_v1_auth_routes.py
+- src/classes/api_v1_camera_sign_in.py
+- src/classes/camera_sign_in.py
 - src/classes/api_v1_log_routes.py
 - src/classes/api_legacy_control_routes.py
 - src/classes/config_sync.py
@@ -3103,38 +3109,41 @@ candidates:
   handler: self.begin_camera_sign_in
   typed_api_contract: true
   deprecated: false
-  classification: unreviewed_observe
-  read_only: true
+  classification: auth_session_boundary
+  read_only: false
   callable: false
   mcp_exposure: none
   default_registry_exposure: exclude
   review_status: generated_unreviewed
   promotion_status: unpromoted
   eligible_read_only_mcp_candidate: false
-  risk_class: unreviewed_observe
-  sensitivity: unclassified
-  side_effects: none_expected
+  risk_class: auth_session_boundary
+  sensitivity: session_auth
+  side_effects: creates_or_revokes_browser_session_state
   claim_boundary: Generated non-callable reviewer inventory only. This file is not an MCP
     tool registry, not a tools/list response, and not permission for an AI agent or client
     to execute any PixEagle API route. PixEagle system/about, status, telemetry, and media-health
     routes are process-local snapshots unless separate PX4/SITL/HIL/field evidence artifacts
     prove a specific scenario.
   blocked_reasons:
-  - Read-only route is not in the approved initial process-local candidate set.
-  - Requires explicit sensitivity and output-shape review before promotion.
+  - Authentication bootstrap route.
+  - Not eligible for MCP promotion; use typed API/session contracts only.
   required_review:
+  - browser CSRF review
+  - credential storage review
   - curated registry entry
   - independent safety review
   - operator-facing docs
   - policy classification
   - route contract tests
+  - session lifecycle tests
   safety_notes: []
   review_disposition:
     state: blocked
     owner: pixeagle-api-governance
     reviewed_on: '2026-06-18'
-    rationale: Read-only route is not in the approved initial process-local candidate set.
-      Requires explicit sensitivity and output-shape review before promotion.
+    rationale: Authentication bootstrap route. Not eligible for MCP promotion; use typed API/session
+      contracts only.
     evidence:
     - docs/agent-context/agent_policy.yaml
     - docs/apis/api-modernization-blueprint.md
@@ -3161,7 +3170,7 @@ candidates:
   handler: self.camera_sign_in_capability
   typed_api_contract: true
   deprecated: false
-  classification: unreviewed_mutation
+  classification: auth_session_boundary
   read_only: false
   callable: false
   mcp_exposure: none
@@ -3169,30 +3178,33 @@ candidates:
   review_status: generated_unreviewed
   promotion_status: unpromoted
   eligible_read_only_mcp_candidate: false
-  risk_class: unreviewed_mutation
-  sensitivity: unclassified
-  side_effects: unreviewed_mutation
+  risk_class: auth_session_boundary
+  sensitivity: session_auth
+  side_effects: none_expected
   claim_boundary: Generated non-callable reviewer inventory only. This file is not an MCP
     tool registry, not a tools/list response, and not permission for an AI agent or client
     to execute any PixEagle API route. PixEagle system/about, status, telemetry, and media-health
     routes are process-local snapshots unless separate PX4/SITL/HIL/field evidence artifacts
     prove a specific scenario.
   blocked_reasons:
-  - Mutation route is outside the reviewed action/SITL candidate policy.
-  - Not eligible for read-only MCP promotion.
+  - Authentication bootstrap route.
+  - Not eligible for MCP promotion; use typed API/session contracts only.
   required_review:
+  - browser CSRF review
+  - credential storage review
   - curated registry entry
   - independent safety review
   - operator-facing docs
   - policy classification
   - route contract tests
+  - session lifecycle tests
   safety_notes: []
   review_disposition:
     state: blocked
     owner: pixeagle-api-governance
     reviewed_on: '2026-06-18'
-    rationale: Mutation route is outside the reviewed action/SITL candidate policy. Not eligible
-      for read-only MCP promotion.
+    rationale: Authentication bootstrap route. Not eligible for MCP promotion; use typed API/session
+      contracts only.
     evidence:
     - docs/agent-context/agent_policy.yaml
     - docs/apis/api-modernization-blueprint.md
@@ -3219,7 +3231,7 @@ candidates:
   handler: self.camera_sign_in_callback
   typed_api_contract: true
   deprecated: false
-  classification: unreviewed_mutation
+  classification: auth_session_boundary
   read_only: false
   callable: false
   mcp_exposure: none
@@ -3227,30 +3239,33 @@ candidates:
   review_status: generated_unreviewed
   promotion_status: unpromoted
   eligible_read_only_mcp_candidate: false
-  risk_class: unreviewed_mutation
-  sensitivity: unclassified
-  side_effects: unreviewed_mutation
+  risk_class: auth_session_boundary
+  sensitivity: session_auth
+  side_effects: creates_or_revokes_browser_session_state
   claim_boundary: Generated non-callable reviewer inventory only. This file is not an MCP
     tool registry, not a tools/list response, and not permission for an AI agent or client
     to execute any PixEagle API route. PixEagle system/about, status, telemetry, and media-health
     routes are process-local snapshots unless separate PX4/SITL/HIL/field evidence artifacts
     prove a specific scenario.
   blocked_reasons:
-  - Mutation route is outside the reviewed action/SITL candidate policy.
-  - Not eligible for read-only MCP promotion.
+  - Authentication bootstrap route.
+  - Not eligible for MCP promotion; use typed API/session contracts only.
   required_review:
+  - browser CSRF review
+  - credential storage review
   - curated registry entry
   - independent safety review
   - operator-facing docs
   - policy classification
   - route contract tests
+  - session lifecycle tests
   safety_notes: []
   review_disposition:
     state: blocked
     owner: pixeagle-api-governance
     reviewed_on: '2026-06-18'
-    rationale: Mutation route is outside the reviewed action/SITL candidate policy. Not eligible
-      for read-only MCP promotion.
+    rationale: Authentication bootstrap route. Not eligible for MCP promotion; use typed API/session
+      contracts only.
     evidence:
     - docs/agent-context/agent_policy.yaml
     - docs/apis/api-modernization-blueprint.md
@@ -3277,38 +3292,41 @@ candidates:
   handler: self.finish_camera_sign_in
   typed_api_contract: true
   deprecated: false
-  classification: unreviewed_observe
-  read_only: true
+  classification: auth_session_boundary
+  read_only: false
   callable: false
   mcp_exposure: none
   default_registry_exposure: exclude
   review_status: generated_unreviewed
   promotion_status: unpromoted
   eligible_read_only_mcp_candidate: false
-  risk_class: unreviewed_observe
-  sensitivity: unclassified
-  side_effects: none_expected
+  risk_class: auth_session_boundary
+  sensitivity: session_auth
+  side_effects: creates_or_revokes_browser_session_state
   claim_boundary: Generated non-callable reviewer inventory only. This file is not an MCP
     tool registry, not a tools/list response, and not permission for an AI agent or client
     to execute any PixEagle API route. PixEagle system/about, status, telemetry, and media-health
     routes are process-local snapshots unless separate PX4/SITL/HIL/field evidence artifacts
     prove a specific scenario.
   blocked_reasons:
-  - Read-only route is not in the approved initial process-local candidate set.
-  - Requires explicit sensitivity and output-shape review before promotion.
+  - Authentication bootstrap route.
+  - Not eligible for MCP promotion; use typed API/session contracts only.
   required_review:
+  - browser CSRF review
+  - credential storage review
   - curated registry entry
   - independent safety review
   - operator-facing docs
   - policy classification
   - route contract tests
+  - session lifecycle tests
   safety_notes: []
   review_disposition:
     state: blocked
     owner: pixeagle-api-governance
     reviewed_on: '2026-06-18'
-    rationale: Read-only route is not in the approved initial process-local candidate set.
-      Requires explicit sensitivity and output-shape review before promotion.
+    rationale: Authentication bootstrap route. Not eligible for MCP promotion; use typed API/session
+      contracts only.
     evidence:
     - docs/agent-context/agent_policy.yaml
     - docs/apis/api-modernization-blueprint.md

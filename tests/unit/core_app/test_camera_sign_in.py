@@ -42,8 +42,13 @@ def test_sign_in_sidecar_keeps_w04_camera_store_compatible(pairing):
     assert not store.sign_in_approval()
     with pytest.raises(CameraPairingConflict):
         store.stage(original)
-    store.approve(registered.operation_id, administrator="admin", accept=True)
+    for omission in (None, False):
+        with pytest.raises(CameraPairingConflict):
+            store.approve(registered.operation_id, administrator="admin", accept=True, sign_in=omission)
+    store.approve(registered.operation_id, administrator="admin", accept=True, sign_in=True)
     assert store.sign_in_approval() == (binding, 1, registered.sign_in)
+    assert store.status(registered.operation_id)["sign_in_approved"] is True
+    assert store.stage(registered)["sign_in_approved"] is True
     assert store.authenticate(old_token) == original
     rotation, new_token = propose(kind="rotate", revision=1)
     with pytest.raises(ValueError):
@@ -56,6 +61,7 @@ def test_sign_in_sidecar_keeps_w04_camera_store_compatible(pairing):
     assert set(data["grant"]["proposal"]) == before_fields
     assert registered.sign_in.client_secret not in store.path.read_text()
     assert store.sign_in_approval() == (binding, 1, registered.sign_in)
+    assert "sign_in_approved" not in store.status(rotation.operation_id)
     assert not store.authenticate(old_token) and store.authenticate(new_token)
     store.revoke(uuid4(), binding=binding, expected_revision=2)
     assert not store.sign_in_approval() and not store.sign_in_path.exists()
@@ -66,6 +72,37 @@ def test_rejected_registration_may_not_persist_private_key_parameters():
     registration["jwk"]["d"] = "private value"
     with pytest.raises(ValueError):
         CameraSignInRegistration.model_validate(registration)
+
+
+def test_legacy_preview_approval_does_not_authorize_station_sign_in(pairing):
+    store, _, _, propose = pairing
+    original, token = propose()
+    registered = CameraProposal.model_validate({**original.model_dump(), "sign_in": _registration()})
+    store.stage(registered)
+    # This is the W04 consent write, which never records camera sign-in approval.
+    legacy = json.loads(store.path.read_text())
+    legacy.update(revision=1, last_outcome="approved", last_operation_id=str(original.operation_id),
+                  last_pairing_id=str(original.binding.pairing_id),
+                  grant={"proposal": legacy["pending"], "approved_by": "admin", "approved_at": int(store.clock())})
+    legacy["pending"] = None
+    store.path.write_text(json.dumps(legacy))
+    assert store.authenticate(token) is not None
+    assert store.sign_in_approval() is None
+    assert "sign_in_approved" not in store.status(original.operation_id)
+
+
+def test_pre_confirmation_sidecar_version_cannot_authorize_station(pairing):
+    store, _, _, propose = pairing
+    original, token = propose()
+    registered = CameraProposal.model_validate({**original.model_dump(), "sign_in": _registration()})
+    store.stage(registered)
+    store.approve(registered.operation_id, administrator="admin", accept=True, sign_in=True)
+    previous_format = json.loads(store.sign_in_path.read_text())
+    previous_format["version"] = 1
+    store.sign_in_path.write_text(json.dumps(previous_format))
+    assert store.authenticate(token) is not None
+    assert store.sign_in_approval() is None
+    assert "sign_in_approved" not in store.status(original.operation_id)
 
 
 @pytest.fixture
@@ -84,7 +121,7 @@ def station_camera(ready_camera):
     registration = CameraSignInRegistration.model_validate(_registration(jwk=key.as_dict(private=False)))
     proposal = CameraProposal.model_validate({**proposal.model_dump(), "sign_in": registration.model_dump()})
     store.stage(proposal)
-    store.approve(proposal.operation_id, administrator="test-admin", accept=True)
+    store.approve(proposal.operation_id, administrator="test-admin", accept=True, sign_in=True)
     service = owner.camera_sign_in = CameraSignIn.from_runtime(owner.api_auth_runtime.camera_preview, owner.api_auth_runtime)
     assert service is not None
     app = owner.app
@@ -164,7 +201,7 @@ def test_sign_in_viewer_preserves_sessions_and_revokes_at_sign_out(station_camer
         finish = http.get(FINISH, follow_redirects=False)
         assert finish.status_code == 303 and finish.headers["location"] == "/pixeagle/"
         data = http.get(AUTH).json()
-        assert data["authenticated"] and data["principal"]["role"] == "viewer"
+        assert data["authenticated"] and data["delegated"] and data["principal"]["role"] == "viewer"
         cookie = http.cookies[owner.api_auth_runtime.session_cookie_name]
         _callback(http, binding, _start(http, binding, response_mode))
         assert http.get(FINISH, follow_redirects=False).status_code == 303
@@ -186,7 +223,8 @@ def test_station_cannot_overwrite_existing_native_account(station_camera):
         finish = http.get(FINISH, follow_redirects=False)
         assert finish.status_code == 409 and "already signed in" in finish.text
         assert "href='/pixeagle/'>Open PixEagle</a>" in finish.text
-        assert http.get(AUTH).json()["principal"]["role"] == "admin"
+        native = http.get(AUTH).json()
+        assert native["principal"]["role"] == "admin" and native["delegated"] is False
         assert http.cookies[owner.api_auth_runtime.session_cookie_name] == admin.session_id
         assert not authorized
 
