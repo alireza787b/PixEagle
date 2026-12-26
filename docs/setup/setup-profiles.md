@@ -70,6 +70,9 @@ approval page.
 
 Sign in to PixEagle as an administrator, then compare the aircraft and code
 shown in both tabs. **Allow camera** approves that station for video access.
+When the request includes MDS sign-in, approval also lets MDS users open this
+dashboard as individual viewers. Sign out of the setup administrator before
+trying the viewer link from that browser.
 **Decline** ends the request. Close the setup tab when you finish.
 
 ![PixEagle approval for simulated aircraft H1, showing the station and comparison code](images/mds-camera-approval.png)
@@ -77,6 +80,16 @@ shown in both tabs. **Allow camera** approves that station for video access.
 Each approved station has a separate read-only credential. PixEagle retains
 its verifier in private installation storage alongside the browser account
 store. MDS keeps the credential in its protected station store.
+
+In MDS Overview, open the aircraft preview and select **Open PixEagle**. A
+paired MDS viewer session uses the normal PixEagle dashboard. If a separate
+PixEagle account is already signed in, choose **Open PixEagle** to keep using
+that account or sign out before opening the MDS viewer again. If station
+sign-in cannot finish, choose **Sign in to PixEagle** for the native sign-in.
+
+MDS sign-out ends the PixEagle viewer session started with that MDS login.
+A disconnected viewer session expires within one minute. PixEagle sign-out
+ends the viewer session on that camera.
 
 ## Source Checkout Provenance
 

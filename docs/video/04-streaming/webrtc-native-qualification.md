@@ -25,6 +25,11 @@ grant or a changed source close with `1008`. The station controls verified
 fallback to JPEG. Existing standalone and QGC capability checks continue to
 apply to their own sessions.
 
+The GStreamer 1.24.2 bench completed 100 repeated browser opens and closes
+without retaining ICE or peer-connection workers. Its isolated WireGuard
+replay covered direct VP8, JPEG fallback with UDP blocked from the start,
+and verified changes to JPEG when UDP stopped during playback.
+
 ## Current behavior
 
 The authenticated WebRTC signaling manager prefers the locally supported H.264
