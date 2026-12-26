@@ -477,6 +477,7 @@ def test_asgi_startup_attests_effective_settings_and_holds_mutations(installatio
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
+    from classes.api_auth_runtime import APIAuthRuntime
     from classes.config_service import ConfigService
     from classes.fastapi_handler import FastAPIHandler
 
@@ -489,6 +490,8 @@ def test_asgi_startup_attests_effective_settings_and_holds_mutations(installatio
     monkeypatch.setattr(ConfigService, "get_instance", classmethod(lambda cls: service))
     handler = FastAPIHandler.__new__(FastAPIHandler)
     handler.logger = logging.getLogger(__name__)
+    handler.api_auth_runtime = APIAuthRuntime(mode="local_compat")
+    handler.camera_sign_in = None
     app = FastAPI(lifespan=handler._update_lifespan)
     with (work / "worker.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
