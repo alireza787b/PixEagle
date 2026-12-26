@@ -40,6 +40,7 @@ test.each([
   expect(screen.getByText(origin)).toBeVisible();
   expect(screen.getByText(/H42.*SITL/)).toBeVisible();
   expect(screen.getByText(/view only/i)).toBeVisible();
+  expect(screen.queryByText(/open PixEagle as Viewers/i)).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: action }));
   expect(await screen.findByText(new RegExp(state, 'i'))).toBeVisible();
   expect(screen.queryByText('FC0428')).not.toBeInTheDocument();
@@ -48,6 +49,13 @@ test.each([
   expect(apiFetchJson).toHaveBeenLastCalledWith(endpoints.cameraPairing, expect.objectContaining({
     method: 'POST', body: JSON.stringify({ operation_id: pending.operation_id, accept }),
   }));
+});
+
+test('discloses station viewer sign-in before asking for approval', async () => {
+  apiFetchJson.mockResolvedValueOnce({ pending: { ...pending, sign_in: true } });
+  render(<CameraPairingPage />);
+  expect(await screen.findByText(/signed-in MDS users can also open PixEagle as Viewers/i)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Allow camera' })).toBeVisible();
 });
 
 test.each([

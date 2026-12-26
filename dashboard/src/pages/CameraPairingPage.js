@@ -92,6 +92,11 @@ function CameraReview() {
         <Typography variant="body2" color="text.secondary">
           This approval shares the camera feed. Aircraft controls stay unchanged.
         </Typography>
+        {pending.sign_in === true && (
+          <Typography variant="body2" color="text.secondary">
+            Signed-in MDS users can also open PixEagle as Viewers.
+          </Typography>
+        )}
       </Box>
       <Box component="dl" sx={{ overflowWrap: 'anywhere' }}>
         <Typography component="dt" variant="caption" color="text.secondary">MDS station</Typography>

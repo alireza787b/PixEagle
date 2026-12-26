@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Field, UUID4, field_validator
+from pydantic import BaseModel, ConfigDict, Field, UUID4, field_validator, model_validator
 
 from classes.browser_user_store import _atomic_replace_bytes, _read_user_file_bytes
 
@@ -55,6 +55,28 @@ class CameraBinding(_Record):
         return value
 
 
+class CameraSignInKey(_Record):
+    kty: Literal["RSA"]
+    kid: str = Field(pattern=r"^[A-Za-z0-9_.-]{1,128}$")
+    n: str = Field(pattern=r"^[A-Za-z0-9_-]{342,683}$")
+    e: str = Field(pattern=r"^[A-Za-z0-9_-]{2,8}$")
+    alg: Literal["RS256"] | None = None
+    use: Literal["sig"] | None = None
+
+
+class CameraSignInRegistration(_Record):
+    version: Literal[1]
+    client_secret: str = Field(pattern=r"^[A-Za-z0-9_-]{43}$", repr=False)
+    jwk: CameraSignInKey
+
+    @field_validator("version", mode="before")
+    @classmethod
+    def integer_version(cls, value):
+        if type(value) is not int:
+            raise ValueError("An integer registration version is required")
+        return value
+
+
 class CameraProposal(_Record):
     operation_id: UUID4
     expected_revision: int = Field(strict=True, ge=0)
@@ -63,6 +85,27 @@ class CameraProposal(_Record):
     expires_at: int = Field(strict=True, gt=0)
     preview_expires_at: int = Field(strict=True, gt=0)
     verifier: str = Field(pattern=r"^[0-9a-f]{64}$", repr=False)
+    sign_in: CameraSignInRegistration | None = Field(default=None, repr=False)
+
+    @model_validator(mode="after")
+    def approval_for_new_registration(self):
+        if self.kind != "connect" and self.sign_in is not None:
+            raise ValueError("A sign-in registration requires fresh local approval")
+        return self
+
+
+class _SignInRecord(_Record):
+    operation_id: UUID4
+    binding: CameraBinding
+    registration: CameraSignInRegistration
+    revision: int = Field(strict=True, gt=0)
+    approved_at: int | None = None
+
+
+class _SignInState(_Record):
+    version: Literal[1] = 1
+    pending: _SignInRecord | None = None
+    approved: _SignInRecord | None = None
 
 
 class _CameraGrant(_Record):
@@ -86,6 +129,7 @@ class CameraPairingStore:
 
     def __init__(self, path: Path, *, clock=time.time):
         self.path = path
+        self.sign_in_path = path.with_name("mds-camera-sign-in.json")
         self.clock = clock
         self.lock = threading.RLock()
 
@@ -100,8 +144,39 @@ class CameraPairingStore:
 
     def _save(self, state, **changes):
         updated = state.model_copy(update=changes)
-        _atomic_replace_bytes(self.path, (updated.model_dump_json() + "\n").encode())
+        # Older PixEagle releases can resume the same camera pairing after rollback.
+        legacy = {"pending": {"sign_in"}, "grant": {"proposal": {"sign_in"}}}
+        _atomic_replace_bytes(self.path, (updated.model_dump_json(exclude=legacy) + "\n").encode())
         return updated
+
+    def _load_sign_in(self):
+        try:
+            data = _read_user_file_bytes(self.sign_in_path)
+            if len(data) <= _MAX_STORAGE_BYTES:
+                return _SignInState.model_validate_json(data)
+        except (OSError, ValueError):
+            pass
+        return _SignInState()
+
+    def _save_sign_in(self, state):
+        _atomic_replace_bytes(self.sign_in_path, (state.model_dump_json() + "\n").encode())
+
+    @staticmethod
+    def _current_sign_in(state, sign_in):
+        if state.grant is None:
+            return None
+        proposal = state.grant.proposal
+        pending = sign_in.pending
+        if (pending is not None and pending.operation_id == proposal.operation_id
+                and pending.binding == proposal.binding and proposal.kind == "connect"
+                and pending.revision == proposal.expected_revision + 1):
+            return pending.model_copy(update={"approved_at": state.grant.approved_at})
+        approved = sign_in.approved
+        if (approved is not None and approved.binding == proposal.binding and approved.revision <= state.revision
+                and approved.approved_at == state.grant.approved_at
+                and (proposal.kind == "rotate" or approved.operation_id == proposal.operation_id)):
+            return approved
+        return None
 
     def _status(self, state, operation_id):
         if state.last_operation_id == operation_id:
@@ -128,7 +203,10 @@ class CameraPairingStore:
                 # A terminal operation can be read back and never performed again.
                 return self._status(state, proposal.operation_id)
             if state.pending is not None and state.pending.operation_id == proposal.operation_id:
-                if state.pending != proposal:
+                staged_sign_in = self._load_sign_in().pending if proposal.kind == "connect" else None
+                registration = (staged_sign_in.registration if staged_sign_in is not None
+                                and staged_sign_in.operation_id == proposal.operation_id else None)
+                if state.pending != proposal.model_copy(update={"sign_in": None}) or registration != proposal.sign_in:
                     raise CameraPairingConflict("This camera proposal has changed")
                 return self._status(state, proposal.operation_id)
             if (not now < proposal.expires_at <= now + _MAX_PENDING_SECONDS
@@ -146,7 +224,12 @@ class CameraPairingStore:
                     raise CameraPairingConflict("Disconnect the previous station before approving another")
             elif state.grant.proposal.binding != proposal.binding:
                 raise CameraPairingConflict("Reapprove this station before replacing the video credential")
-            state = self._save(state, pending=proposal)
+            if proposal.sign_in is not None:
+                current = self._current_sign_in(state, self._load_sign_in())
+                pending_sign_in = _SignInRecord(operation_id=proposal.operation_id, binding=proposal.binding,
+                                               registration=proposal.sign_in, revision=proposal.expected_revision + 1)
+                self._save_sign_in(_SignInState(pending=pending_sign_in, approved=current))
+            state = self._save(state, pending=proposal.model_copy(update={"sign_in": None}))
             return self._status(state, proposal.operation_id)
 
     def pending_consent(self) -> dict | None:
@@ -154,11 +237,14 @@ class CameraPairingStore:
             pending = self._load().pending
             if pending is None or pending.kind != "connect" or pending.expires_at <= self.clock():
                 return None
+            sign_in = self._load_sign_in().pending
             return {
                 "operation_id": str(pending.operation_id),
                 "comparison": pending.operation_id.hex[:6].upper(),
                 "binding": pending.binding.model_dump(mode="json"),
                 "expires_at": pending.expires_at,
+                **({"sign_in": True} if sign_in is not None and sign_in.operation_id == pending.operation_id
+                    and sign_in.binding == pending.binding else {}),
             }
 
     def approve(self, operation_id, *, administrator: str, accept: bool):
@@ -166,7 +252,8 @@ class CameraPairingStore:
             state = self._load()
             proposal = self._require_pending(state, operation_id, "connect")
             grant = _CameraGrant(
-                proposal=proposal, approved_by=administrator, approved_at=int(self.clock()),
+                proposal=proposal,
+                approved_by=administrator, approved_at=int(self.clock()),
             ) if accept else state.grant
             return self._finish(state, operation_id, "approved" if accept else "declined",
                                 grant=grant, pairing_id=proposal.binding.pairing_id)
@@ -179,6 +266,10 @@ class CameraPairingStore:
             proposal = self._require_pending(state, operation_id, "rotate")
             if state.grant is None or state.grant.proposal.binding != proposal.binding:
                 raise CameraPairingConflict("The station approval changed")
+            sign_in = self._load_sign_in()
+            current = self._current_sign_in(state, sign_in)
+            if current is not None and current != sign_in.approved:
+                self._save_sign_in(_SignInState(approved=current))
             grant = state.grant.model_copy(update={"proposal": proposal})
             return self._finish(state, operation_id, "approved", grant=grant, pairing_id=proposal.binding.pairing_id)
 
@@ -211,6 +302,11 @@ class CameraPairingStore:
     def _finish(self, state, operation_id, outcome, *, grant, pairing_id):
         state = self._save(state, revision=state.revision + 1, pending=None, grant=grant,
                            last_operation_id=operation_id, last_outcome=outcome, last_pairing_id=pairing_id)
+        if grant is None:
+            try:
+                self.sign_in_path.unlink(missing_ok=True)
+            except OSError:
+                pass  # The committed camera record already disables the registration.
         return self._status(state, operation_id)
 
     def authenticate(self, bearer: str, *, committed_only=False) -> CameraProposal | None:
@@ -239,3 +335,10 @@ class CameraPairingStore:
                 if str(proposal.operation_id) == generation and proposal.preview_expires_at > self.clock():
                     return proposal
             return None
+
+    def sign_in_approval(self):
+        with self.lock:
+            current = self._current_sign_in(self._load(), self._load_sign_in())
+            if current is None:
+                return None
+            return current.binding, current.revision, current.registration

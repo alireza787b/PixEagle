@@ -142,9 +142,11 @@ class APISessionRecord:
     csrf_token: str
     created_at: float
     expires_at: float
+    delegation: Any = field(default=None, repr=False, compare=False)
 
     def is_active(self, *, now: Optional[float] = None) -> bool:
-        return (now if now is not None else time.time()) < self.expires_at
+        return ((now if now is not None else time.time()) < self.expires_at
+                and (self.delegation is None or self.delegation.is_active()))
 
 
 class APISessionStore:
@@ -160,6 +162,7 @@ class APISessionStore:
         username: str,
         role: str,
         ttl_seconds: int,
+        delegation=None,
     ) -> APISessionRecord:
         now = time.time()
         record = APISessionRecord(
@@ -169,6 +172,7 @@ class APISessionStore:
             csrf_token=secrets.token_urlsafe(32),
             created_at=now,
             expires_at=now + max(1, int(ttl_seconds)),
+            delegation=delegation,
         )
         with self._lock:
             self._records[record.session_id] = record
@@ -180,10 +184,14 @@ class APISessionStore:
             return None
         with self._lock:
             record = self._records.get(normalized)
-            if record is not None and not record.is_active():
-                self._records.pop(normalized, None)
-                return None
-            return record
+        if record is not None and not record.is_active():
+            self.revoke(normalized)
+            return None
+        return record
+
+    def delegated_sessions(self) -> tuple[APISessionRecord, ...]:
+        with self._lock:
+            return tuple(record for record in self._records.values() if record.delegation is not None)
 
     def revoke(self, session_id: str) -> bool:
         normalized = str(session_id or "").strip()

@@ -167,6 +167,31 @@ The public login route and current-password verification have a process-local
 failed-attempt throttle. This is not a substitute for deployment-level audit,
 alerting, lockout policy, or TLS.
 
+### Station sign-in on an approved camera
+
+When a camera-only installation supports station sign-in, its pairing dialog
+shows that approving the station also lets signed-in MDS users open PixEagle
+as Viewers. PixEagle stores this approval in `mds-camera-sign-in.json` beside
+the protected camera pairing file. The approval stays bound to the station,
+camera and local enrollment across preview credential renewal. Standard
+camera pairing remains available on earlier builds.
+
+The fleet dashboard opens the approved camera over HTTPS. The camera starts
+an OpenID Connect authorization-code flow with PKCE and receives the code
+through a form POST from the approved MDS origin. A short-lived Secure,
+HttpOnly cookie correlates that response. PixEagle then checks its existing
+session on a same-origin page. A different signed-in account is preserved and
+the page offers a link to the ordinary PixEagle dashboard. The dashboard
+issues a regular PixEagle Viewer cookie for a successful delegation.
+
+The camera checks the station session every ten seconds and can cache a
+successful check for up to thirty seconds. Locally revoked or replaced camera
+approval ends the delegated session immediately. PixEagle sign-out ends the
+camera session and asks MDS to revoke that delegated token. The station login
+and other browser sessions remain available. The integration uses the same
+LAN or VPN HTTPS trust required by pairing and the optional sign-in libraries
+on supported Python runtimes.
+
 ## Roles And Scopes
 
 Session roles are convenience bundles. Machine credentials use exact scopes.

@@ -34,6 +34,9 @@ API_V1_ACTION_NATIVE_FOLLOWER_SELECT_PATH = "/api/v1/actions/native-follower-sel
 API_V1_ACTION_FOLLOWING_CONTROL_PATH = "/api/v1/actions/following-control"
 API_V1_INTEGRATION_CONTEXT_PATH = "/api/v1/integration/context"
 API_V1_CAMERA_PAIRING_PATH = "/api/v1/camera-pairing"
+API_V1_CAMERA_SIGN_IN_PATH = "/api/v1/integration/sign-in"
+API_V1_CAMERA_SIGN_IN_CALLBACK_PATH = "/api/v1/integration/sign-in/callback"
+API_V1_CAMERA_SIGN_IN_FINISH_PATH = "/api/v1/integration/sign-in/finish"
 API_V1_INTEGRATION_CONNECTION_PATH = "/api/v1/integration/connection"
 API_V1_ACTION_GIMBAL_CONTROL_PATH = "/api/v1/actions/gimbal-control"
 

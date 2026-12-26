@@ -11,7 +11,7 @@ from types import SimpleNamespace
 from pathlib import Path
 
 from fastapi import FastAPI, status
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 
 import classes.api_v1_contracts as api_v1_contracts
 from classes.fastapi_api_v1_routes import API_V1_ROUTE_SPECS, register_api_v1_routes
@@ -211,6 +211,10 @@ EXPECTED_ROUTES = {
     ("GET", "/api/v1/integration/context"),
     ("GET", "/api/v1/camera-pairing"),
     ("POST", "/api/v1/camera-pairing"),
+    ("HEAD", "/api/v1/integration/sign-in"),
+    ("GET", "/api/v1/integration/sign-in"),
+    ("POST", "/api/v1/integration/sign-in/callback"),
+    ("GET", "/api/v1/integration/sign-in/finish"),
     ("GET", "/api/v1/integration/following"),
     ("GET", "/api/v1/integration/safety"),
     ("POST", "/api/v1/actions/native-follow-start"),
@@ -524,9 +528,10 @@ def test_current_route_inventory_counts_by_method():
 
     assert counts == {
         "DELETE": 3,
-        "GET": 87,
+        "GET": 89,
+        "HEAD": 1,
         "PATCH": 1,
-        "POST": 66,
+        "POST": 67,
         "PUT": 2,
         "WEBSOCKET": 2,
     }
@@ -2543,6 +2548,9 @@ def test_api_v1_route_registry_registers_specs_without_runtime_app():
         def get(self, path, **kwargs):
             return self._register("GET", path, kwargs)
 
+        def head(self, path, **kwargs):
+            return self._register("HEAD", path, kwargs)
+
         def post(self, path, **kwargs):
             return self._register("POST", path, kwargs)
 
@@ -2576,7 +2584,10 @@ def test_api_v1_route_registry_registers_specs_without_runtime_app():
 
     namespace = {
         "FileResponse": object(),
-        "status": SimpleNamespace(HTTP_201_CREATED=201, HTTP_202_ACCEPTED=202),
+        "Response": object(),
+        "HTMLResponse": object(),
+        "RedirectResponse": object(),
+        "status": status,
     }
     for spec in API_V1_ROUTE_SPECS:
         if spec.response_model is not None:
@@ -2611,10 +2622,7 @@ def test_api_v1_route_registry_registers_specs_without_runtime_app():
         if spec.status_code is None:
             assert "status_code" not in kwargs
         else:
-            expected_status = {
-                "status.HTTP_201_CREATED": 201,
-                "status.HTTP_202_ACCEPTED": 202,
-            }[spec.status_code]
+            expected_status = getattr(status, spec.status_code.removeprefix("status."))
             assert kwargs["status_code"] == expected_status
 
 
@@ -2629,6 +2637,9 @@ def test_api_v1_system_about_openapi_metadata_without_runtime_app():
     bare_handler = BareHandler()
     namespace = {
         "FileResponse": FileResponse,
+        "Response": Response,
+        "HTMLResponse": HTMLResponse,
+        "RedirectResponse": RedirectResponse,
         "status": status,
     }
     for spec in API_V1_ROUTE_SPECS:

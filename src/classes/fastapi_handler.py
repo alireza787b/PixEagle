@@ -3,7 +3,7 @@
 from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect, status
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
 import asyncio
 from contextlib import AsyncExitStack, asynccontextmanager
@@ -20,6 +20,8 @@ import json
 from classes.parameters import Parameters
 from classes.mds_camera_integration import CameraConsentRequest, CameraIntegration, jpeg_video_identity
 from classes.mds_camera_local import CameraLocalError, serve as serve_camera_pairing
+from classes.camera_sign_in import CameraSignIn
+from classes import api_v1_camera_sign_in
 from classes.config_service import ConfigService
 import uvicorn
 from classes.webrtc_manager import WebRTCManager
@@ -592,6 +594,7 @@ class FastAPIHandler:
         camera = CameraIntegration.from_runtime(app_controller, self.exposure_policy, self.api_auth_runtime)
         if camera is not None:
             self.api_auth_runtime = replace(self.api_auth_runtime, camera_preview=camera)
+        self.camera_sign_in = CameraSignIn.from_runtime(camera, self.api_auth_runtime)
         self.security_audit_logger = resolve_api_security_audit_logger_from_parameters(Parameters)
 
         # Rate limiter for config write endpoints (10 requests per minute)
@@ -798,12 +801,15 @@ class FastAPIHandler:
     async def _enforce_http_browser_origin(self, request: Request, call_next):
         """Reject untrusted Host/Origin requests before CORS or route execution."""
         request_path = str(getattr(getattr(request, "url", None), "path", ""))
-        if not is_http_browser_request_allowed(
-            host=request.headers.get("host"),
-            origin=request.headers.get("origin"),
-            sec_fetch_site=request.headers.get("sec-fetch-site"),
-            policy=self.exposure_policy,
-        ):
+        sign_in = getattr(self, "camera_sign_in", None)
+        if sign_in is not None and request_path in api_v1_camera_sign_in.SIGN_IN_PATHS:
+            allowed = await asyncio.to_thread(api_v1_camera_sign_in.browser_origin_allowed, sign_in, request, request_path)
+        else:
+            allowed = is_http_browser_request_allowed(
+                host=request.headers.get("host"), origin=request.headers.get("origin"),
+                sec_fetch_site=request.headers.get("sec-fetch-site"), policy=self.exposure_policy,
+            )
+        if not allowed:
             self._record_security_audit_event(
                 event_type="api.http.origin",
                 outcome="denied",
@@ -834,7 +840,11 @@ class FastAPIHandler:
             )
 
         response = await call_next(request)
-        response.headers["Content-Security-Policy"] = "frame-ancestors 'none'"
+        if request_path in api_v1_camera_sign_in.SIGN_IN_PATHS:
+            response.headers.setdefault("Content-Security-Policy", "frame-ancestors 'none'")
+            response.headers["Cache-Control"] = "no-store"
+        else:
+            response.headers["Content-Security-Policy"] = "frame-ancestors 'none'"
         response.headers["Cross-Origin-Resource-Policy"] = "same-site"
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["X-Content-Type-Options"] = "nosniff"
@@ -2134,6 +2144,11 @@ class FastAPIHandler:
         response.headers["Cache-Control"] = "no-store"
         return result
 
+    camera_sign_in_capability = api_v1_camera_sign_in.camera_sign_in_capability
+    begin_camera_sign_in = api_v1_camera_sign_in.begin_camera_sign_in
+    camera_sign_in_callback = api_v1_camera_sign_in.camera_sign_in_callback
+    finish_camera_sign_in = api_v1_camera_sign_in.finish_camera_sign_in
+
     async def get_native_following(self, http_request: Request,
                                    control_contract_version: int = Query(default=1, ge=1, le=2)):
         from classes.api_v1_native_following import get_native_following
@@ -2226,6 +2241,8 @@ class FastAPIHandler:
             return await asyncio.to_thread(camera.local_request, request)
 
         async with AsyncExitStack() as owners:
+            if self.camera_sign_in is not None:
+                await owners.enter_async_context(self.camera_sign_in.serve())
             try:
                 await owners.enter_async_context(serve_camera_pairing(local_camera_request))
             except CameraLocalError:

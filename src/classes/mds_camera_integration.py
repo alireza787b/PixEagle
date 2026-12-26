@@ -29,6 +29,7 @@ class CameraConsentPreview(_Record):
     comparison: str
     binding: CameraBinding
     expires_at: int
+    sign_in: Literal[True] | None = None
 
 
 class CameraConsentStatus(_Record):
@@ -161,3 +162,12 @@ class CameraIntegration:
             return True
         except (OSError, ValueError):
             return False
+
+    def sign_in_approval(self):
+        try:
+            approval = self.store.sign_in_approval()
+            if approval is not None:
+                self._require_binding(approval[0])
+            return approval
+        except (OSError, ValueError):
+            return None
