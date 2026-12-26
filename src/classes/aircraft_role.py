@@ -12,10 +12,12 @@ import stat
 import subprocess
 import sys
 import tempfile
-from uuid import UUID
+from uuid import UUID, uuid4
 
 
 ASSIGNMENT_PATH = Path("/etc/pixeagle/aircraft-role.json")
+INSTANCE_FILE = "instance-id.json"
+CAMERA_ASSIGNMENT = {"version": 1, "role": "camera_only"}
 INSTALLER_UID = 0
 MAX_ASSIGNMENT_BYTES = 4096
 MDS_IDENTITY_PATH = Path("/etc/mds/node_identity.json")
@@ -39,6 +41,42 @@ def _read_installer_record(directory, name):
         return json.loads(encoded)
 
 
+def _require_camera_assignment(directory):
+    data = _read_installer_record(directory, ASSIGNMENT_PATH.name)
+    if data != CAMERA_ASSIGNMENT or type(data["version"]) is not int:
+        raise ValueError("Unsupported aircraft assignment")
+
+
+def _read_instance_id(directory) -> str:
+    try:
+        record = _read_installer_record(directory, INSTANCE_FILE)
+    except RecursionError as exc:
+        raise ValueError("Invalid PixEagle instance record") from exc
+    value = record.get("instance_id") if isinstance(record, dict) else None
+    if (not isinstance(value, str) or type(record.get("version")) is not int
+            or record != {"version": 1, "instance_id": value}):
+        raise ValueError("Unsupported PixEagle instance record")
+    parsed = UUID(value)
+    if parsed.version != 4 or str(parsed) != value:
+        raise ValueError("Invalid PixEagle instance ID")
+    return value
+
+
+def camera_instance_id() -> str | None:
+    """Only a verified assignment and ID together identify a camera installation."""
+    if not sys.platform.startswith("linux"):
+        return None
+    try:
+        directory = os.open(ASSIGNMENT_PATH.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            _require_camera_assignment(directory)
+            return _read_instance_id(directory)
+        finally:
+            os.close(directory)
+    except (OSError, ValueError):
+        return None
+
+
 def camera_only() -> bool:
     if not sys.platform.startswith("linux"):
         return False
@@ -50,9 +88,7 @@ def camera_only() -> bool:
         logging.warning("PixEagle setup assignment is unavailable. Aircraft access is disabled.")
         return True
     try:
-        data = _read_installer_record(directory, ASSIGNMENT_PATH.name)
-        if data != {"version": 1, "role": "camera_only"} or type(data["version"]) is not int:
-            raise ValueError("Unsupported aircraft assignment")
+        _require_camera_assignment(directory)
     except FileNotFoundError:
         return False
     except (OSError, ValueError):
@@ -146,6 +182,22 @@ def _install_systemd_guard() -> None:
         subprocess.run(["systemctl", "daemon-reload"], check=True, timeout=10)
 
 
+def _write_setup_record(path, data, *, replace):
+    with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as pending:
+        temporary = Path(pending.name)
+        try:
+            json.dump(data, pending)
+            pending.flush()
+            os.fchmod(pending.fileno(), 0o644)
+            os.fsync(pending.fileno())
+            if replace:
+                os.replace(temporary, path)
+            else:
+                os.link(temporary, path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
 def _activate_camera_only() -> None:
     if os.geteuid() != INSTALLER_UID:
         raise PermissionError("Use the PixEagle setup command with sudo")
@@ -160,16 +212,19 @@ def _activate_camera_only() -> None:
         info = directory.lstat()
         if not stat.S_ISDIR(info.st_mode) or info.st_uid != INSTALLER_UID or info.st_mode & 0o022:
             raise PermissionError("The PixEagle setup directory needs review")
-        with tempfile.NamedTemporaryFile(mode="w", dir=directory, delete=False) as pending:
-            temporary = Path(pending.name)
+        fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
             try:
-                json.dump({"version": 1, "role": "camera_only"}, pending)
-                pending.flush()
-                os.fchmod(pending.fileno(), 0o644)
-                os.fsync(pending.fileno())
-                os.replace(temporary, ASSIGNMENT_PATH)
-            finally:
-                temporary.unlink(missing_ok=True)
+                _read_instance_id(fd)
+            except FileNotFoundError:
+                instance = {"version": 1, "instance_id": str(uuid4())}
+                _write_setup_record(directory / INSTANCE_FILE, instance, replace=False)
+            except (OSError, ValueError) as exc:
+                raise ValueError(f"Check the existing PixEagle identity at {directory / INSTANCE_FILE}") from exc
+            _write_setup_record(ASSIGNMENT_PATH, CAMERA_ASSIGNMENT, replace=True)
+            os.fsync(fd)
+        finally:
+            os.close(fd)
 
 
 def _restore_standalone() -> None:
@@ -191,11 +246,9 @@ def _restore_standalone() -> None:
             if parent.st_uid != INSTALLER_UID or parent.st_mode & 0o022:
                 raise PermissionError("The PixEagle setup directory needs review")
             try:
-                data = _read_installer_record(directory, ASSIGNMENT_PATH.name)
+                _require_camera_assignment(directory)
             except FileNotFoundError:
                 return
-            if data != {"version": 1, "role": "camera_only"} or type(data["version"]) is not int:
-                raise ValueError("The PixEagle setup assignment requires an installer that understands it")
             os.unlink(ASSIGNMENT_PATH.name, dir_fd=directory)
             os.fsync(directory)
         finally:

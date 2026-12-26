@@ -7,6 +7,7 @@ import asyncio
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
+from classes.aircraft_role import camera_instance_id
 from classes.api_security_types import APIPrincipalKind
 from classes.api_v1_contracts import APIIntegrationContextResponse
 from classes.api_v1_paths import API_V1_INTEGRATION_CONNECTION_PATH, API_V1_INTEGRATION_CONTEXT_PATH
@@ -74,6 +75,9 @@ def context_snapshot(owner, principal):
         readiness={"connection_ready": not reasons, "following_allowed": False,
                    "reason_codes": reasons + ["following_status_required"]},
     )
+    if (getattr(controller, "camera_only", False) is True and INSTANCE_ID_SOURCE == "configured"
+            and camera_instance_id() == INSTANCE_ID):
+        payload.capabilities.append("camera.instance_id.v1")
     return payload.model_dump(mode="json")
 
 

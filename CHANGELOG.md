@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Give camera-only setups a stable installation ID shared by media and the
+  authenticated integration context. Existing installations can add it by
+  rerunning camera-only setup.
 - Offer camera-only setup on Linux companions with MDS. Keep browser video
   available while deferring PixEagle aircraft connections and local flight services.
 

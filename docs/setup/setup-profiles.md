@@ -38,6 +38,16 @@ from the installed PixEagle checkout after stopping PixEagle.
 sudo python3 src/classes/aircraft_role.py --activate-camera-only
 ```
 
+This step creates a random installation ID in `/etc/pixeagle/instance-id.json`
+once. Keep that file on this companion and exclude it from reusable images.
+Restoring standalone operation leaves the ID dormant. Re-enabling camera-only
+mode on the same board reuses it. The ID grants no access.
+
+An older camera-only installation can keep serving video without this file.
+Run the same setup command during maintenance to create the ID. If an existing
+record fails validation, check its contents and ownership before retrying.
+Setup leaves the invalid record untouched.
+
 Run the MDS installer with `--resume` if it is waiting for camera-only setup.
 Keep the companion grounded while both installations validate their local
 services. If you permanently remove the MDS aircraft installation, stop

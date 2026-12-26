@@ -199,6 +199,41 @@ def test_matching_observed_uid_is_read_only_and_runtime_identity_stable(owner):
     owner.app_controller.observe_native_connection.assert_not_called()
 
 
+def test_camera_identity_capability_requires_matching_protected_setup(owner, monkeypatch, tmp_path):
+    from classes import aircraft_role, api_v1_integration
+
+    assignment = tmp_path / "aircraft-role.json"
+    identity = tmp_path / "instance-id.json"
+    instance_id = "53f19369-f976-4da9-b50b-871029ca3807"
+    monkeypatch.setattr(aircraft_role, "ASSIGNMENT_PATH", assignment)
+    monkeypatch.setattr(aircraft_role, "INSTALLER_UID", tmp_path.stat().st_uid)
+    monkeypatch.setattr(api_v1_integration, "INSTANCE_ID", instance_id)
+    monkeypatch.setattr(api_v1_integration, "INSTANCE_ID_SOURCE", "configured")
+    owner.app_controller.px4_interface = None
+    owner.app_controller.mavlink_data_manager = None
+    assignment.write_text('{"version":1,"role":"camera_only"}')
+    identity.write_text(json.dumps({"version": 1, "instance_id": instance_id}))
+    assignment.chmod(0o644)
+    identity.chmod(0o644)
+    capability = "camera.instance_id.v1"
+    assert capability not in context_snapshot(owner, principal())["capabilities"]
+    owner.app_controller.camera_only = True
+    context = context_snapshot(owner, principal())
+    assert capability in context["capabilities"]
+    assert context["instance_id"] == instance_id
+    assert context["instance_id_source"] == "configured"
+    assert not context["association"]["verified"]
+    assert not context["readiness"]["following_allowed"]
+    identity.chmod(0o666)
+    assert capability not in context_snapshot(owner, principal())["capabilities"]
+    identity.chmod(0o644)
+    monkeypatch.setattr(api_v1_integration, "INSTANCE_ID", "different-instance")
+    assert capability not in context_snapshot(owner, principal())["capabilities"]
+    monkeypatch.setattr(api_v1_integration, "INSTANCE_ID", instance_id)
+    assignment.unlink()
+    assert capability not in context_snapshot(owner, principal())["capabilities"]
+
+
 @pytest.mark.parametrize("section,field,value,reason", [
     ("command", "connected", False, "command_disconnected"),
     ("command", "autopilot_uid", None, "command_identity_unknown"),
