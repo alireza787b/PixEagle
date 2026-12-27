@@ -47,7 +47,7 @@ source:
   - file: src/classes/webrtc_manager.py
     sha256: 9a8f7bc1fae39bb28e3649c0d593183a4d49cf85f3d707edc711a4a67e600409
   - file: src/classes/api_v1_read_routes.py
-    sha256: d2be42aceb8fd1fdc0aa36b18514ef9cd2ce88e1f610af8091b4de11a77634eb
+    sha256: e45f536d901ddf0bc159fbd80c4057831117b8096da50bbf4144066b09a97308
   - file: src/classes/api_v1_integration.py
     sha256: 3909ab3aa20f5a586378067ac9065e9946733e915818a2fc8d1b648c6b4cd65f
   - file: src/classes/api_v1_native_targets.py

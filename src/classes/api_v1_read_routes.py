@@ -158,8 +158,10 @@ async def get_streaming_client_config(owner: Any, request: Any) -> Any:
                 raise ValueError("Streaming is disabled")
             rtc_codecs = (await run_in_threadpool(owner.webrtc_manager.camera_preview_codecs)
                           if request.headers.getlist("x-pixeagle-preview-rtc") == ["1"] else None)
+            source_kind = ("recording" if Parameters.VIDEO_SOURCE_TYPE == "VIDEO_FILE"
+                           and request.headers.getlist("x-pixeagle-preview-source") == ["1"] else None)
             payload = jpeg_client_config(owner.frame_publisher, prefer_osd=Parameters.STREAM_PROCESSED_OSD,
-                                         rtc_codecs=rtc_codecs or None)
+                                         rtc_codecs=rtc_codecs or None, source_kind=source_kind)
         except ValueError:
             return owner._api_v1_error_response(
                 status_code=409, code="camera_source_unavailable", detail="Camera source is unavailable.",

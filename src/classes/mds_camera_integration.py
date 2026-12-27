@@ -61,6 +61,7 @@ class CameraJpegClientConfig(_Record):
     runtime_id: UUID4
     video: CameraJpegVideo
     rtc_codecs: list[Literal["vp8", "h264"]] | None = Field(default=None, min_length=1, max_length=2)
+    source_kind: Literal["recording"] | None = None
 
 
 def jpeg_video_identity(publisher, *, prefer_osd):
@@ -69,9 +70,10 @@ def jpeg_video_identity(publisher, *, prefer_osd):
     return CameraJpegVideo(**{field: snapshot.get(field) for field in CameraJpegVideo.model_fields})
 
 
-def jpeg_client_config(publisher, *, prefer_osd, rtc_codecs=None):
+def jpeg_client_config(publisher, *, prefer_osd, rtc_codecs=None, source_kind=None):
     return CameraJpegClientConfig(instance_id=INSTANCE_ID, runtime_id=RUNTIME_ID,
-                                  video=jpeg_video_identity(publisher, prefer_osd=prefer_osd), rtc_codecs=rtc_codecs)
+                                  video=jpeg_video_identity(publisher, prefer_osd=prefer_osd), rtc_codecs=rtc_codecs,
+                                  source_kind=source_kind)
 
 
 class CameraIntegration:

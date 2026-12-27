@@ -7,6 +7,8 @@
   rerunning camera-only setup.
 - Offer camera-only setup on Linux companions with MDS. Keep browser video
   available while deferring PixEagle aircraft connections and local flight services.
+- Approve MDS camera access with a comparison code and support adaptive
+  WebRTC preview, JPEG fallback, and an MDS Viewer sign-in.
 
 ## Version 7.6.3 (2026-12-10) - Operator controls and guidance corrections
 

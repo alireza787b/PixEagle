@@ -14,6 +14,7 @@ from classes import api_v1_integration, frame_publisher, mds_camera_integration
 from classes.api_exposure_policy import APIExposurePolicy
 from classes.frame_publisher import CaptureStamp, FramePublisher
 from classes.mds_camera_integration import CameraIntegration
+from classes.parameters import Parameters
 from tests.unit.core_app.test_mds_camera_pairing import pairing  # noqa: F401
 from tools.native_integration_fixture import create_app
 
@@ -165,6 +166,26 @@ def test_idle_preview_closes_on_ending_authority_or_source(ready_camera, monkeyp
                 ws.receive_json()
             assert denied.value.code == 1008
     assert owner.frame_publisher.client_count == 0
+
+
+@pytest.mark.parametrize("input_type,opt_in,recording", [
+    ("VIDEO_FILE", ["1"], True),
+    ("VIDEO_FILE", [], False),
+    ("VIDEO_FILE", ["1", "1"], False),
+    ("USB_CAMERA", ["1"], False),
+])
+def test_preview_only_reports_file_input_with_exact_opt_in(ready_camera, monkeypatch, input_type, opt_in, recording):
+    owner, _, token, _, _, _ = ready_camera
+    monkeypatch.setattr(Parameters, "VIDEO_SOURCE_TYPE", input_type)
+    headers = list(_headers(token).items()) + [("X-PixEagle-Preview-Source", value) for value in opt_in]
+    with TestClient(owner.app, base_url=CAMERA) as http:
+        legacy = _config(http, token)
+        response = http.get(CONFIG_PATH, headers=headers)
+        assert response.status_code == 200
+        assert response.json() == {**legacy, **({"source_kind": "recording"} if recording else {})}
+        context = http.get(CONTEXT_PATH, headers=headers)
+        assert context.status_code == 200
+        assert "source_kind" not in context.json()
 
 
 @pytest.mark.parametrize("method,path,extra", [
