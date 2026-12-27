@@ -38,7 +38,7 @@ def test_replaced_assignment_leaves_aircraft_access_disabled(assignment, tmp_pat
     assert aircraft_role.camera_only() is True
 
 
-def test_camera_activation_requires_a_verified_mds_companion(assignment, tmp_path, monkeypatch):
+def test_camera_role_and_mds_enrollment_are_independent(assignment, tmp_path, monkeypatch):
     mds = tmp_path / "mds"
     mds.mkdir(mode=0o755)
     identity = mds / "node_identity.json"
@@ -46,17 +46,21 @@ def test_camera_activation_requires_a_verified_mds_companion(assignment, tmp_pat
     monkeypatch.setattr(aircraft_role, "_pixeagle_running", lambda: False)
     monkeypatch.setattr(aircraft_role, "_install_systemd_guard", lambda: None)
 
+    assert aircraft_role.runtime_role() == "standalone"
+    assert aircraft_role.mds_installed() is False
+    aircraft_role._activate_camera_only()
+    assert aircraft_role.runtime_role() == "camera_only"
+    instance = aircraft_role.camera_instance_id()
+    assert instance is not None
+
     identity.write_text('{"node_uuid": "not-enrolled", "runtime_mode": "real", "hw_id": 1}')
     identity.chmod(0o644)
     assert aircraft_role.mds_installed() is False
-    with pytest.raises(RuntimeError, match="No MDS companion"):
-        aircraft_role._activate_camera_only()
-    assert not assignment.exists()
-
     identity.write_text('{"node_uuid": "53f19369-f976-4da9-b50b-871029ca3807", "runtime_mode": "real", "hw_id": 1}')
     assert aircraft_role.mds_installed() is True
-    aircraft_role._activate_camera_only()
-    assert aircraft_role.camera_only() is True
+    assert aircraft_role.camera_instance_id() == instance
+    with pytest.raises(RuntimeError, match="Resolve the local MDS aircraft ownership"):
+        aircraft_role._restore_standalone()
     identity.unlink()
     assert aircraft_role.camera_only() is True
     aircraft_role._restore_standalone()
@@ -64,7 +68,6 @@ def test_camera_activation_requires_a_verified_mds_companion(assignment, tmp_pat
 
 
 def test_role_change_requires_the_current_runtime_to_stop(assignment, monkeypatch):
-    monkeypatch.setattr(aircraft_role, "mds_installed", lambda: True)
     monkeypatch.setattr(aircraft_role, "_pixeagle_running", lambda: True)
     with pytest.raises(RuntimeError, match="Stop the current PixEagle service"):
         aircraft_role._activate_camera_only()
@@ -80,7 +83,6 @@ def test_coordinator_unit_without_identity_leaves_startup_pending(assignment, tm
 @pytest.fixture
 def camera_setup(assignment, monkeypatch, tmp_path):
     monkeypatch.setattr(aircraft_role, "MDS_IDENTITY_PATH", tmp_path / "mds.json")
-    monkeypatch.setattr(aircraft_role, "mds_installed", lambda: True)
     monkeypatch.setattr(aircraft_role, "_pixeagle_running", lambda: False)
     monkeypatch.setattr(aircraft_role, "_install_systemd_guard", lambda: None)
     monkeypatch.setenv("PIXEAGLE_INSTANCE_ID", "standalone-instance")

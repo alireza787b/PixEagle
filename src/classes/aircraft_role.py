@@ -202,8 +202,6 @@ def _activate_camera_only() -> None:
     if os.geteuid() != INSTALLER_UID:
         raise PermissionError("Use the PixEagle setup command with sudo")
     with _setup_lock():
-        if not mds_installed():
-            raise RuntimeError("No MDS companion setup was detected")
         if _pixeagle_running():
             raise RuntimeError("Stop the current PixEagle service before enabling camera-only mode")
         _install_systemd_guard()

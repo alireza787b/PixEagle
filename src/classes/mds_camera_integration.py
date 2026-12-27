@@ -10,7 +10,7 @@ from uuid import UUID
 
 from pydantic import Field, UUID4
 
-from classes.aircraft_role import _mds_installation, camera_instance_id
+from classes.aircraft_role import _mds_installation, camera_instance_id, mds_installed
 from classes.api_exposure_policy import is_loopback_host
 from classes.mds_camera_pairing import CameraBinding, CameraPairingStore, CameraProposal, _Record
 from classes.runtime_identity import INSTANCE_ID, RUNTIME_ID
@@ -87,7 +87,7 @@ class CameraIntegration:
                 or auth.user_store is None or not is_loopback_host(exposure.bind_host)
                 or len(exposure.cors_allowed_origins) != 1):
             return None
-        if camera_instance_id() != INSTANCE_ID:
+        if camera_instance_id() != INSTANCE_ID or not mds_installed():
             return None
         origin = exposure.cors_allowed_origins[0]
         authority = urlsplit(origin).netloc

@@ -16,27 +16,32 @@ without making remote backend exposure accidental.
 Clean clones can run from `configs/config_default.yaml` without creating
 `configs/config.yaml`.
 
-## Use PixEagle as a camera on an MDS companion
+## Camera-only operation
 
-When local setup detects an MDS companion, choose **Use PixEagle as a camera
-with the existing MDS companion**. Stop the PixEagle runtime before accepting.
-Setup saves the board's camera-only assignment outside the normal PixEagle
-settings. Its browser media remains available with its own configured access
-policy. Aircraft telemetry, following, and simulator lifecycle controls are
-disabled. The assignment persists across normal configuration resets and
-service restarts.
+PixEagle installs normally by default. **Camera-only** is an opt-in Linux role
+for video and local vision on a robot, home camera host, or MDS companion.
+It works without MDS, PX4, or a Pixhawk. Install **Core** for video and local
+tracking, or **Full** for compatible AI detection and SmartTracker after you
+set up a trusted model. Use your existing PixEagle account and video settings.
+[Full setup](../INSTALLATION.md#full-profile-ai-install-strategy) · [Model setup](../MODEL_SETUP.md)
 
-The simulated dashboard below shows video over WebRTC with **Command** blocked
-and **Telemetry** disabled.
+Camera-only keeps PixEagle’s aircraft telemetry, PX4 following, physical
+gimbal control and simulator controls off. The assignment persists across
+config resets and service restarts.
 
-![PixEagle displays a simulated camera while aircraft commands and telemetry are unavailable](images/camera-only-sitl.png)
-
-For a headless maintenance session on a grounded companion, use this command
-from the installed PixEagle checkout after stopping PixEagle.
+On Linux, stop PixEagle and run this command from the installed checkout.
+Then start PixEagle with your usual launcher and open its dashboard.
 
 ```bash
 sudo python3 src/classes/aircraft_role.py --activate-camera-only
 ```
+
+For a dry run, select a [local MP4 video source](../video/02-input-sources/video-file.md).
+On the dashboard, drag a box around an object. If selection is off, choose
+**Select Target** first. The screenshot shows active CSRT tracking on the MP4
+with aircraft commands and telemetry off. The fixture ran only PixEagle.
+
+![PixEagle tracks a green object in a test MP4. Aircraft commands are blocked and telemetry is disabled.](images/camera-only-tracking.png)
 
 This step creates a random installation ID in `/etc/pixeagle/instance-id.json`
 once. Keep that file on this companion and exclude it from reusable images.
@@ -48,16 +53,40 @@ Run the same setup command during maintenance to create the ID. If an existing
 record fails validation, check its contents and ownership before retrying.
 Setup leaves the invalid record untouched.
 
+### Use PixEagle as a camera on an MDS companion
+
+When PixEagle setup detects an enrolled local MDS companion, it offers
+**Enable camera-only operation alongside MDS? [y/N]**. Stop PixEagle before
+choosing Yes, or use the command above. Declining defers shared-companion
+activation. MDS keeps aircraft access. If you enabled camera-only before
+installing MDS, restart PixEagle after local MDS enrollment to make pairing
+available.
+
 Run the MDS installer with `--resume` if it is waiting for camera-only setup.
 Keep the companion grounded while both installations validate their local
-services. If you permanently remove the MDS aircraft installation, stop
-PixEagle and restore standalone access explicitly.
+services. [Companion setup screenshot](images/camera-only-sitl.png)
+
+### Restore PixEagle standalone aircraft access later
+
+You can keep the existing PixEagle installation. If the camera is paired with
+MDS, first disconnect it in Fleet Ops while the companion is reachable. Retire
+the MDS enrollment and coordinator before moving aircraft ownership to
+standalone PixEagle. Keep camera-only mode while MDS owns aircraft access on
+the same companion.
+
+On the grounded standalone companion, stop the PixEagle runtime and run the
+supported restore command from its checkout. It requires the local MDS
+enrollment and coordinator to be absent.
 
 ```bash
 sudo python3 src/classes/aircraft_role.py --restore-standalone
 ```
 
-Verify the intended routing and start PixEagle through its normal launcher.
+Verify the existing standalone setup before restarting PixEagle. If it needs
+optional components or configuration, use the normal maintenance setup on the
+installed checkout. A fresh bootstrap is unnecessary for the role change.
+[Standalone installation](../INSTALLATION.md) · [Service management](../SERVICE_MANAGEMENT.md)
+
 For a rollback to PixEagle source that predates camera-only setup, keep that
 runtime stopped while the board belongs to MDS.
 
@@ -67,6 +96,11 @@ Start with [the production remote HTTPS profile](production-remote-reverse-proxy
 and a running camera-only installation. The MDS administrator starts **Connect**
 from the equipped aircraft’s Fleet Ops details and opens the verified PixEagle
 approval page.
+
+HTTPS protects sign-in, pairing and signaling. MDS Auto preview uses direct
+adaptive WebRTC over UDP when the browser can reach the negotiated camera media
+path. It can switch to adaptive JPEG through the station over secure WebSocket
+when direct video fails. The separate PixEagle tab runs its own video player.
 
 Sign in to PixEagle as an administrator, then compare the aircraft and code
 shown in both tabs. **Allow camera** approves that station for video access.
@@ -86,6 +120,7 @@ paired MDS viewer session uses the normal PixEagle dashboard. If a separate
 PixEagle account is already signed in, choose **Open PixEagle** to keep using
 that account or sign out before opening the MDS viewer again. If station
 sign-in cannot finish, choose **Sign in to PixEagle** for the native sign-in.
+Use your direct PixEagle operator or admin session for local target selection.
 
 MDS sign-out ends the PixEagle viewer session started with that MDS login.
 A disconnected viewer session expires within one minute. PixEagle sign-out

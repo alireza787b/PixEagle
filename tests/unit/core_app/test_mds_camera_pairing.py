@@ -5,11 +5,29 @@ from uuid import uuid4
 
 import pytest
 
+from classes import mds_camera_integration
 from classes.mds_camera_pairing import (
     CameraBinding, CameraPairingConflict, CameraPairingStore, CameraProposal, PREVIEW_PREFIX,
 )
 from classes.api_auth_runtime import APIAuthRuntime, authorize_http_request, authorize_websocket_request
 from classes.api_exposure_policy import APIExposurePolicy
+
+
+def test_standalone_camera_does_not_start_the_mds_integration(tmp_path, monkeypatch):
+    controller = SimpleNamespace(camera_only=True)
+    exposure = SimpleNamespace(bind_host="127.0.0.1", cors_allowed_origins=("https://camera.test",),
+                               allowed_hosts=("camera.test",))
+    auth = SimpleNamespace(browser_sessions_enabled=True, session_cookie_secure=True,
+                           allow_unauthenticated_media_streaming=False,
+                           user_store=SimpleNamespace(path=tmp_path / "users.json"))
+    instance = str(uuid4())
+    monkeypatch.setattr(mds_camera_integration, "INSTANCE_ID", instance)
+    monkeypatch.setattr(mds_camera_integration, "camera_instance_id", lambda: instance)
+    monkeypatch.setattr(mds_camera_integration, "mds_installed", lambda: False)
+    assert mds_camera_integration.CameraIntegration.from_runtime(controller, exposure, auth) is None
+
+    monkeypatch.setattr(mds_camera_integration, "mds_installed", lambda: True)
+    assert mds_camera_integration.CameraIntegration.from_runtime(controller, exposure, auth) is not None
 
 
 @pytest.fixture

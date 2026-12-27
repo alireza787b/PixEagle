@@ -2463,7 +2463,8 @@ run_post_setup_onboarding() {
     pixeagle_has_interactive_input || return 0
     local role_tool="$PIXEAGLE_DIR/src/classes/aircraft_role.py"
     if python3 "$role_tool" --mds-present && [[ "$(python3 "$role_tool")" == "standalone" ]]; then
-        if ! ask_yes_no "        Use PixEagle as a camera with the existing MDS companion? [y/N]: " n; then
+        log_info "Camera and vision stay available. MDS keeps aircraft access."
+        if ! ask_yes_no "        Enable camera-only operation alongside MDS? [y/N]: " n; then
             log_info "Camera setup was deferred. Re-run setup to review the choice."
             return 0
         fi
