@@ -4,6 +4,7 @@
 # One-line bootstrap for the native Windows x64 Core local-lab preview.
 #
 # Usage:
+#   $env:PIXEAGLE_ENABLE_EXPERIMENTAL_WINDOWS = "1"
 #   irm https://raw.githubusercontent.com/alireza787b/PixEagle/main/install.ps1 | iex
 #
 # Or with custom install directory:
@@ -603,11 +604,11 @@ function Start-Initialization {
         $initScript = Join-Path $InstallDir "scripts\init.bat"
 
         if (Test-Path $initScript) {
-            $initCommand = "`"$initScript`""
+            $initArgs = @("scripts\init.bat")
             if ($NonInteractive) {
-                $initCommand += " --non-interactive --without-sidecars"
+                $initArgs += @("--non-interactive", "--without-sidecars")
             }
-            & $env:COMSPEC /d /s /c $initCommand
+            & $env:COMSPEC /d /c @initArgs
             $initExitCode = $LASTEXITCODE
         } else {
             Write-Error "Canonical initialization script not found: $initScript"

@@ -104,8 +104,8 @@ are retained. The app remembers recent paths in
 
 GitHub Actions builds native bundles from the source tree: a Linux `tar.gz`
 with an ELF launcher, a Windows `zip` containing an admin-prompt `exe`, and
-macOS `.app` zips for Intel and Apple Silicon. Builds run on the `sd-cloner-v*`
-tag namespace only. The release assets use the `pixeagle-sd-cloner-` prefix and
+macOS `.app` zips for Intel and Apple Silicon. The `sd-cloner-v*` tag workflow
+publishes releases. The release assets use the `pixeagle-sd-cloner-` prefix and
 include a combined `pixeagle-sd-cloner-<tag>-SHA256SUMS.txt`; ordinary `v*`
 PixEagle releases do not receive these assets. Pull requests and manual runs
 produce CI artifacts without publishing a release.

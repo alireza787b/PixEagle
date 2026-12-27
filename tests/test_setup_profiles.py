@@ -2587,7 +2587,7 @@ def test_guided_install_docs_distinguish_linux_from_windows_preview():
     assert "**Linux/macOS:**" not in install_text
     assert "guided bootstrap currently supports Linux only" in installer_text
     assert "Experimental Core local preview" in readme_text
-    assert "not a maintained deployment platform" in readme_text
+    assert "is the maintained deployment platform" in readme_text
     assert "not maintained guided-bootstrap targets" in install_text
     assert "experimental Core local preview only" in install_text
 
@@ -2801,7 +2801,7 @@ def test_one_line_installer_does_not_overstate_partial_init_success():
     ) in installer_text
     assert "Browser lab did not become ready" in installer_text
     assert "Runtime: manual browser lab; boot policy unchanged" in installer_text
-    assert "PX4: route MAVLink to 127.0.0.1:14540 and 127.0.0.1:14569" in installer_text
+    assert "Simulator and companion setup: docs/INSTALLATION.md" in installer_text
 
 
 def test_dashboard_production_build_and_navigation_support_pixeagle_subpath():

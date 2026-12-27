@@ -78,6 +78,9 @@ jobs:
   windows-core-preview:
     runs-on: windows-2022
     timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: PixEagle preview
     env:
       PIXEAGLE_ENABLE_EXPERIMENTAL_WINDOWS: '1'
       PIXEAGLE_WINDOWS_SMOKE_USERNAME: admin
@@ -87,6 +90,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: PixEagle preview
 
       - name: Set up Python
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
@@ -97,9 +102,9 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version-file: '.nvmrc'
+          node-version-file: 'PixEagle preview/.nvmrc'
           cache: 'npm'
-          cache-dependency-path: dashboard/package-lock.json
+          cache-dependency-path: 'PixEagle preview/dashboard/package-lock.json'
 
       - name: Parse the user-facing PowerShell bootstrap
         shell: pwsh
@@ -110,7 +115,7 @@ jobs:
       - name: Exercise the user-facing Windows bootstrap
         shell: pwsh
         env:
-          PIXEAGLE_HOME: ${{ github.workspace }}
+          PIXEAGLE_HOME: ${{ github.workspace }}/PixEagle preview
           PIXEAGLE_WINDOWS_NONINTERACTIVE: '1'
           PIXEAGLE_WINDOWS_SKIP_SOURCE_UPDATE: '1'
         run: .\install.ps1
@@ -197,8 +202,8 @@ jobs:
         with:
           name: windows-core-preview-evidence
           path: |
-            logs/runtime/pixeagle_windows_*
-            .pixeagle_runtime/windows/runtime.json
+            PixEagle preview/logs/runtime/pixeagle_windows_*
+            PixEagle preview/.pixeagle_runtime/windows/runtime.json
           include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 14

@@ -81,9 +81,9 @@ remote access? Continue with the
 ### Windows 11
 
 **Experimental Core local preview:** bundled video, classic tracking,
-authenticated loopback dashboard, and no PX4 commands. AI, cameras, services,
-remote access, and PX4/SITL are outside this preview.
-It is not a maintained deployment platform.
+and an authenticated loopback dashboard. The launcher leaves the optional
+PX4 sidecars stopped. Use the preview on an isolated video-only bench. Linux
+is the maintained deployment platform.
 
 Install Git for Windows, CPython 3.11 or 3.12 x64, and Node.js 24 first. See the
 [Windows Preview Guide](docs/WINDOWS_SETUP.md#prerequisites) for exact
@@ -105,6 +105,10 @@ Press Enter during first setup to keep `admin/admin`, then open
 
 Status, restart, media verification, repair behavior, and current limitations
 are documented in the [Windows Preview Guide](docs/WINDOWS_SETUP.md).
+
+For PX4 simulation on Windows or macOS, use the Linux PixEagle runtime in an
+Ubuntu WSL 2 distribution, Linux VM, or remote Linux host. Keep PixEagle and
+the simulator together for the first run. [Simulation host setup](docs/INSTALLATION.md#choose-a-host-for-px4-simulation)
 
 ## What PixEagle Provides
 
@@ -156,11 +160,9 @@ replay and the beginner lab remain separate command-preview workflows.
 | Deploy or secure a system | [Service Management](docs/SERVICE_MANAGEMENT.md), [Production Remote Runbook](docs/setup/production-remote-reverse-proxy.md), [Binary Download Policy](docs/setup/binary-download-policy.md), [Pi SD backup and desktop cloner](docs/setup/sd-card-backup.md) |
 | Extend PixEagle | [Full Documentation](docs/README.md), [Core App and API](docs/core-app/README.md), [Configuration](docs/CONFIGURATION.md), [Architecture](docs/architecture/pixeagle-modernization-blueprint.md), [Agent Guide](AGENTS.md) |
 
-The standalone Raspberry Pi SD cloner is an auxiliary desktop tool, not required
-by PixEagle core and not part of any PX4 control path. Portable Linux, macOS and
-Windows builds are published under separate `sd-cloner-v*` releases with
-checksums; see the [Pi SD backup guide](docs/setup/sd-card-backup.md#standalone-desktop-cloner)
-for the safety boundary.
+The standalone Raspberry Pi SD cloner has its own Linux, macOS and Windows
+builds. CI builds review artifacts. The `sd-cloner-v*` tag workflow publishes
+standalone release assets with checksums. [Pi SD backup guide](docs/setup/sd-card-backup.md#standalone-desktop-cloner)
 
 See [Known Issues](docs/KNOWN_ISSUES.md) and the
 [Changelog](CHANGELOG.md) before a new integration or deployment.

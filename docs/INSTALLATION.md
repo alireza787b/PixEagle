@@ -192,6 +192,28 @@ x64 Core local-lab preview is under acceptance for CPython 3.11/3.12 and Node
 24; it does not provide Linux feature or deployment parity. See
 [Native Windows x64 Core Preview](WINDOWS_SETUP.md).
 
+### Choose a host for PX4 simulation
+
+Use the Linux bootstrap for PixEagle and run the simulator as a separate,
+explicit step. Start with headless PX4 SIH as SITL on a supported simulator
+build. Use Gazebo when you need its visual world or sensor simulation.
+[PixEagle SITL validation setup](drone-interface/04-infrastructure/sitl-setup.md) · [PX4 simulator documentation](https://docs.px4.io/main/en/simulation/)
+
+| Operator host | First simulation setup |
+| --- | --- |
+| Debian-family Linux desktop | Install PixEagle and run the simulator on the same host. |
+| Windows | Run PixEagle and the simulator in the same Ubuntu WSL 2 distribution. Open the dashboard from the Windows browser. |
+| macOS | Run PixEagle and the simulator in the same Ubuntu VM or remote Linux host. Open that Linux dashboard from the Mac browser. Check the simulator build for the guest architecture. |
+| Linux companion | Use the Linux companion setup for the required services. Use a separate simulation environment for the desktop lab. [Companion and camera profiles](setup/setup-profiles.md#camera-only-operation) |
+
+Co-locating the runtime and simulator lets each use the documented Linux
+MAVLink settings. A separate VM or container needs an explicit UDP path from
+the simulator to the consumer. Use the simulator's configured destination
+and give each independent consumer its own endpoint. Dashboard HTTP and
+PX4 UDP are separate checks. Check addressing and firewall rules for the
+chosen WSL or container network, and verify heartbeat reception before using
+the simulator. [PX4 port reference](https://docs.px4.io/main/en/sim_sih/#port-reference) · [WSL networking](https://learn.microsoft.com/en-us/windows/wsl/networking) · [Docker networking](https://docs.docker.com/desktop/features/networking/)
+
 ## Prerequisites
 
 ```bash
@@ -841,9 +863,11 @@ bash scripts/stop.sh         # Stop the manual runtime
 Native Windows remains an opt-in preview. Use WSL 2 or a maintained
 Debian-family Linux host for normal installation. The candidate scope is
 Windows 11 x64, CPython 3.11/3.12, Node 24, Core, bundled video, classic
-CSRT/KCF tracking, and an authenticated loopback-only dashboard/backend. Exact
-native CI passed authenticated HTTP JPEG, WebSocket JPEG, and WebRTC; a clean
-Windows 11 operator walkthrough is still required.
+CSRT/KCF tracking, and an authenticated loopback-only dashboard/backend.
+Native CI runs the PowerShell installer in an existing checkout and decodes
+HTTP JPEG, WebSocket JPEG, and WebRTC through Python clients. A clean Windows
+11 run of the public one-liner, interactive setup and browser walkthrough
+remains an acceptance step.
 
 For a fresh PowerShell install:
 

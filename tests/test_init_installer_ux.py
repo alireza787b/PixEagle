@@ -597,7 +597,7 @@ printf 'STARTED=%s URL=%s\n' "$BROWSER_LAB_STARTED" "$BROWSER_LAB_URL"
     assert "STARTED=true URL=http://204.168.181.45:3040/" in result.stdout
 
 
-def test_one_line_handoff_explains_px4_router_outputs():
+def test_one_line_handoff_links_to_simulator_and_companion_setup():
     result = _run_bash(
         f'''
 source <(sed '$d' "{INSTALL_SCRIPT}")
@@ -610,7 +610,7 @@ show_result
     )
 
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "PX4: route MAVLink to 127.0.0.1:14540 and 127.0.0.1:14569" in result.stdout
+    assert "Simulator and companion setup: docs/INSTALLATION.md" in result.stdout
     assert "docs/drone-interface/04-infrastructure/port-configuration.md" in result.stdout
 
 
@@ -1591,7 +1591,8 @@ def test_node_runtime_contract_is_shared_by_setup_ci_and_dashboard():
     assert '"node": "24.x"' in package
     assert 'NODE_VERSION_FILE="$PIXEAGLE_DIR/.nvmrc"' in initializer
     assert 'NODE_VERSION_FILE="$PIXEAGLE_DIR/.nvmrc"' in component
-    assert tests_workflow.count("node-version-file: '.nvmrc'") == 2
+    assert "node-version-file: '.nvmrc'" in tests_workflow
+    assert "node-version-file: 'PixEagle preview/.nvmrc'" in tests_workflow
     assert browser_workflow.count("node-version-file: '.nvmrc'") == 1
     assert "node-version: '20'" not in workflows
 

@@ -131,7 +131,7 @@ EOF
 
 check_platform() {
     [[ "$(uname -s)" == "Linux" ]] || fail \
-        "PixEagle guided bootstrap currently supports Linux only; use a maintained Debian-family Linux host or WSL 2."
+        "PixEagle guided bootstrap currently supports Linux only. On Windows use Ubuntu in WSL 2. On macOS use an Ubuntu VM or a remote Linux host."
 
     local arch
     arch="$(uname -m)"
@@ -843,7 +843,7 @@ show_result() {
         elif [[ "$EXISTING_CHECKOUT" == "true" ]]; then
             printf '   Service: existing installation and boot policy preserved\n'
         fi
-        printf '   PX4: route MAVLink to 127.0.0.1:14540 and 127.0.0.1:14569\n'
+        printf '   Simulator and companion setup: docs/INSTALLATION.md\n'
         printf '   Security: browser setup does not open TCP 50051; block it on untrusted interfaces\n'
         printf '   Guide: https://github.com/alireza787b/PixEagle/blob/main/docs/drone-interface/04-infrastructure/port-configuration.md\n'
     else
