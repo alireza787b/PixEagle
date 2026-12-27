@@ -123,6 +123,14 @@ Hardware, network, model, and flight behavior still require validation on the
 exact target system. A listed integration surface is not a claim that every
 device or operating condition has been qualified.
 
+## Advanced integration: MDS camera companion
+
+PixEagle also works as an opt-in camera and local-vision service alongside MDS. A robot or smart-home host can use camera-only mode without PX4 or a Pixhawk. Core keeps video and local tracking available. Full adds AI detection after model setup. When MDS is installed on the same companion, Fleet Ops pairs the camera and Overview prefers adaptive WebRTC with secure JPEG fallback.
+
+![PixEagle and MDS camera integration walkthrough](docs/integration/pix-mds-camera/walkthrough.gif)
+
+[Open the step-by-step guide](docs/integration/pix-mds-camera/README.md) · [Download the MP4 demo source](docs/integration/pix-mds-camera/h1.mp4)
+
 ## How It Works
 
 ```text
