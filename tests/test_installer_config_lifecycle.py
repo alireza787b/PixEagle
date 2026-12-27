@@ -729,26 +729,24 @@ def test_linux_installer_rejects_commit_plus_branch_as_ambiguous(tmp_path):
     assert not install_dir.parent.exists()
 
 
-def test_nvm_bootstrap_verifies_checksum_before_external_script_execution(tmp_path):
+def test_nvm_bootstrap_rejects_bad_checksum_before_publication(tmp_path):
     fake_bin = tmp_path / "fake-bin"
     fake_bin.mkdir()
     execution_marker = tmp_path / "external-bash-ran"
-    fake_curl = fake_bin / "curl"
-    fake_curl.write_text(
+    fake_git = fake_bin / "git"
+    fake_git.write_text(
         """#!/bin/sh
-output=''
-while [ "$#" -gt 0 ]; do
-    if [ "$1" = "--output" ]; then
-        shift
-        output="$1"
-    fi
-    shift
-done
-printf 'tampered installer\n' > "$output"
+case "$3" in
+    init) mkdir -p "$2/.git" ;;
+    rev-parse) printf '%s\n' "$PIXEAGLE_TEST_NVM_PIN" ;;
+    checkout)
+        printf 'tampered installer\n' > "$2/install.sh"
+        printf '# fixture nvm\n' > "$2/nvm.sh" ;;
+esac
 """,
         encoding="utf-8",
     )
-    fake_curl.chmod(0o700)
+    fake_git.chmod(0o700)
     fake_bash = fake_bin / "bash"
     fake_bash.write_text(
         """#!/bin/sh
@@ -774,7 +772,8 @@ exit 0
             "/bin/bash",
             "-c",
             f'source {shlex.quote(str(REPO_ROOT / "scripts" / "init.sh"))}; '
-            'export NVM_DIR="$HOME/.nvm"; install_verified_nvm',
+            'export NVM_DIR="$HOME/.nvm" PIXEAGLE_TEST_NVM_PIN="$NVM_INSTALL_COMMIT"; '
+            'install_verified_nvm',
         ],
         cwd=REPO_ROOT,
         env=env,
@@ -792,11 +791,11 @@ exit 0
 def test_nvm_bootstrap_contract_pins_script_hash_and_nvm_commit():
     source = (REPO_ROOT / "scripts" / "init.sh").read_text(encoding="utf-8")
 
-    download = source.index('--output "$installer" "$NVM_INSTALL_URL"')
-    verify = source.index("sha256sum --check --status", download)
-    execute = source.index('bash "$installer"', verify)
-    assert download < verify < execute
-    assert 'NVM_INSTALL_VERSION="$NVM_INSTALL_COMMIT"' in source
+    fetch = source.index('fetch --quiet --no-tags --depth 1 origin "$NVM_INSTALL_COMMIT"')
+    verify = source.index("sha256sum --check --status", fetch)
+    publish = source.index('mv -- "$staged_nvm" "$final_nvm_dir"', verify)
+    assert fetch < verify < publish
+    assert '[[ "$fetched_head" == "$NVM_INSTALL_COMMIT" ]]' in source
     assert "curl -o-" not in source
     assert "| bash" not in source
 

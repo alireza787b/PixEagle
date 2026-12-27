@@ -53,7 +53,7 @@ TOTAL_STEPS=10
 NVM_VERSION="v0.40.3"
 NVM_INSTALL_COMMIT="977563e97ddc66facf3a8e31c6cff01d236f09bd"
 NVM_INSTALL_SHA256="2d8359a64a3cb07c02389ad88ceecd43f2fa469c06104f92f98df5b6f315275f"
-NVM_INSTALL_URL="https://raw.githubusercontent.com/nvm-sh/nvm/${NVM_INSTALL_COMMIT}/install.sh"
+NVM_REPO_URL="https://github.com/nvm-sh/nvm.git"
 NODE_VERSION=""
 SETUP_PYTHON=""
 SETUP_PYTHON_SOURCE=""
@@ -1272,33 +1272,29 @@ install_python_deps() {
 install_verified_nvm() (
     umask 077
     local final_nvm_dir="${NVM_DIR:-$HOME/.nvm}"
-    local staging_root installer staged_nvm installed_head installer_log
+    local staging_root staged_nvm fetched_head attempt
 
     staging_root="$(mktemp -d "$HOME/.pixeagle-nvm-install.XXXXXX")" || exit 9
     trap 'rm -rf -- "$staging_root"' EXIT
-    installer="$staging_root/install.sh"
     staged_nvm="$staging_root/nvm"
-    installer_log="$staging_root/install.log"
-
-    # nvm treats an explicitly configured but absent NVM_DIR as a user error.
-    # Create the private destination before invoking the verified installer.
     mkdir -m 0700 -- "$staged_nvm" || exit 9
+    git -C "$staged_nvm" init --quiet || exit 9
+    git -C "$staged_nvm" remote add origin "$NVM_REPO_URL" || exit 9
 
-    curl --proto '=https' --tlsv1.2 --fail --silent --show-error --location \
-        --output "$installer" "$NVM_INSTALL_URL" || exit 10
-    printf '%s  %s\n' "$NVM_INSTALL_SHA256" "$installer" | \
+    # Fetch the reviewed object directly. The upstream installer first clones
+    # the repository, then makes another fetch for a commit pin.
+    for attempt in 1 2; do
+        if timeout 120 git -C "$staged_nvm" fetch --quiet --no-tags --depth 1 origin "$NVM_INSTALL_COMMIT"; then
+            break
+        fi
+        [[ "$attempt" == 1 ]] || exit 12
+    done
+    fetched_head="$(git -C "$staged_nvm" rev-parse --verify 'FETCH_HEAD^{commit}')" || exit 13
+    [[ "$fetched_head" == "$NVM_INSTALL_COMMIT" ]] || exit 13
+    git -C "$staged_nvm" checkout --quiet --detach "$fetched_head" || exit 13
+    printf '%s  %s\n' "$NVM_INSTALL_SHA256" "$staged_nvm/install.sh" | \
         sha256sum --check --status || exit 11
-
-    PROFILE=/dev/null NVM_DIR="$staged_nvm" \
-        NVM_INSTALL_VERSION="$NVM_INSTALL_COMMIT" \
-        bash "$installer" >"$installer_log" 2>&1 || {
-            printf 'Verified nvm installer output (last 20 lines):\n' >&2
-            tail -n 20 -- "$installer_log" >&2 || true
-            exit 12
-        }
-    [[ -s "$staged_nvm/nvm.sh" && -d "$staged_nvm/.git" ]] || exit 13
-    installed_head="$(git -C "$staged_nvm" rev-parse --verify 'HEAD^{commit}' 2>/dev/null)" || exit 13
-    [[ "$installed_head" == "$NVM_INSTALL_COMMIT" ]] || exit 13
+    nvm_checkout_is_pinned "$staged_nvm" || exit 13
 
     [[ ! -e "$final_nvm_dir" && ! -L "$final_nvm_dir" ]] || exit 14
     mv -- "$staged_nvm" "$final_nvm_dir" || exit 14
@@ -1366,9 +1362,8 @@ setup_nodejs() {
         if (( nvm_install_status != 0 )); then
             case "$nvm_install_status" in
                 9)  log_error "Could not create private nvm staging under HOME" ;;
-                10) log_error "Pinned nvm installer download failed" ;;
                 11) log_error "Pinned nvm installer SHA-256 verification failed" ;;
-                12) log_error "Verified nvm installer could not stage the exact nvm commit" ;;
+                12) log_error "Could not fetch the pinned nvm commit after two attempts" ;;
                 13) log_error "Staged nvm checkout did not match the pinned commit" ;;
                 14) log_error "The final nvm path changed during staging; refusing to overwrite it" ;;
                 *)  log_error "Verified nvm setup failed (status $nvm_install_status)" ;;

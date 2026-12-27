@@ -229,8 +229,9 @@ The `scripts/init.sh` (or `make init`) performs a 10-step setup:
 2. **System Packages** - Installs missing dependencies
 3. **Python Virtual Environment** - Creates isolated venv
 4. **Python Dependencies** - Installs role-based Core/AI requirements
-5. **Node.js via nvm** - Verifies a commit-pinned nvm installer SHA-256, stages
-   the exact nvm commit privately, then installs Node.js for the dashboard
+5. **Node.js via nvm** - Fetches the exact nvm commit into private staging,
+   verifies the checkout and installer SHA-256, then installs Node.js for the
+   dashboard
 6. **Dashboard Dependencies** - Reuses a matching, fully validated dependency
    tree or runs lockfile-enforced `npm ci`
 7. **Configuration Defaults** - Preserves existing runtime/dashboard settings

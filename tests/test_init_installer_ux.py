@@ -1311,38 +1311,10 @@ def test_bootstrap_bridges_owned_manual_runtime_from_older_updater():
     assert "PIXEAGLE_UPDATE_STOP_RUNTIME=1" in source
 
 
-def test_verified_nvm_staging_creates_explicit_nvm_dir(tmp_path: Path):
+def test_verified_nvm_staging_retries_a_failed_fetch(tmp_path: Path):
     fake_bin = tmp_path / "fake-bin"
     fake_bin.mkdir()
-    installer = tmp_path / "fake-nvm-installer.sh"
-    installer.write_text(
-        """#!/usr/bin/env bash
-set -euo pipefail
-[[ -d "$NVM_DIR" ]] || { printf 'missing NVM_DIR\\n' >&2; exit 66; }
-mkdir -p "$NVM_DIR/.git"
-printf '# staged nvm\\n' > "$NVM_DIR/nvm.sh"
-""",
-        encoding="utf-8",
-    )
-    installer.chmod(0o700)
-
-    fake_curl = fake_bin / "curl"
-    fake_curl.write_text(
-        """#!/usr/bin/env bash
-set -euo pipefail
-output=''
-while [[ $# -gt 0 ]]; do
-    if [[ "$1" == '--output' ]]; then
-        shift
-        output="$1"
-    fi
-    shift
-done
-cp -- "$FAKE_NVM_INSTALLER" "$output"
-""",
-        encoding="utf-8",
-    )
-    fake_curl.chmod(0o700)
+    fetches = tmp_path / "fetches"
 
     fake_sha = fake_bin / "sha256sum"
     fake_sha.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
@@ -1350,7 +1322,21 @@ cp -- "$FAKE_NVM_INSTALLER" "$output"
 
     fake_git = fake_bin / "git"
     fake_git.write_text(
-        f"#!/usr/bin/env bash\nprintf '%s\\n' '{NVM_COMMIT}'\n",
+        f"""#!/bin/sh
+case "$3" in
+    init) mkdir -p "$2/.git" ;;
+    fetch)
+        if [ ! -f "$NVM_TEST_FETCHES" ]; then
+            printf 'failed\n' > "$NVM_TEST_FETCHES"
+            exit 1
+        fi
+        printf 'retried\n' >> "$NVM_TEST_FETCHES" ;;
+    rev-parse) printf '%s\n' '{NVM_COMMIT}' ;;
+    checkout)
+        printf '# staged nvm\n' > "$2/nvm.sh"
+        printf '# staged installer\n' > "$2/install.sh" ;;
+esac
+""",
         encoding="utf-8",
     )
     fake_git.chmod(0o700)
@@ -1362,7 +1348,7 @@ cp -- "$FAKE_NVM_INSTALLER" "$output"
         {
             "HOME": str(home),
             "PATH": f"{fake_bin}{os.pathsep}{env['PATH']}",
-            "FAKE_NVM_INSTALLER": str(installer),
+            "NVM_TEST_FETCHES": str(fetches),
         }
     )
     result = _run_bash(
@@ -1378,6 +1364,7 @@ test -d "$NVM_DIR/.git"
 
     assert result.returncode == 0, result.stdout + result.stderr
     assert (home / ".nvm" / "nvm.sh").is_file()
+    assert fetches.read_text(encoding="utf-8").splitlines() == ["failed", "retried"]
     assert not list(home.glob(".pixeagle-nvm-install.*"))
 
 
