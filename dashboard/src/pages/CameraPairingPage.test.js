@@ -56,7 +56,9 @@ test('discloses station viewer sign-in before asking for approval', async () => 
     state: 'approved', operation_id: pending.operation_id, revision: 1,
   });
   render(<CameraPairingPage />);
-  expect(await screen.findByText(/signed-in MDS users can also open PixEagle as Viewers/i)).toBeVisible();
+  expect(await screen.findByText(/signed-in MDS users can also open PixEagle as Viewers/i)).toHaveTextContent(
+    'Viewer access includes downloading available recordings and model files.',
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Allow camera' }));
   expect(await screen.findByText(/approved/i)).toBeVisible();
   expect(apiFetchJson).toHaveBeenLastCalledWith(endpoints.cameraPairing, expect.objectContaining({

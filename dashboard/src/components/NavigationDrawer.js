@@ -62,7 +62,7 @@ const NAV_SECTIONS = [
     items: [
       { path: '/logs', label: 'Logs', icon: ArticleIcon, requiredScope: 'debug:read' },
       { path: '/validation', label: 'Validation', icon: ScienceIcon, requiredScope: 'debug:read' },
-      { path: '/settings', label: 'Settings', icon: SettingsIcon },
+      { path: '/settings', label: 'Settings', icon: SettingsIcon, hideForDelegated: true },
     ],
   },
 ];
@@ -160,7 +160,7 @@ const NavigationDrawer = ({ mobileOpen, handleDrawerToggle }) => {
   const [showVersionDialog, setShowVersionDialog] = useState(false);
 
   const [stableSummary, setStableSummary] = useState('');
-  const updatePage = versionInfo?.update?.dashboard_path;
+  const updatePage = !authSession.delegated && versionInfo?.update?.dashboard_path;
   useEffect(() => {
     if (!showVersionDialog || !updatePage) return undefined;
     let open = true;
@@ -181,7 +181,8 @@ const NavigationDrawer = ({ mobileOpen, handleDrawerToggle }) => {
       .map((section) => ({
         ...section,
         items: section.items.filter(
-          (item) => !item.requiredScope || authSession.hasScope(item.requiredScope)
+          (item) => (!item.hideForDelegated || !authSession.delegated)
+            && (!item.requiredScope || authSession.hasScope(item.requiredScope))
         ),
       }))
       .filter((section) => section.items.length > 0)
@@ -441,7 +442,7 @@ const NavigationDrawer = ({ mobileOpen, handleDrawerToggle }) => {
               <Typography variant="body2">{stableSummary || 'Checking for updates…'}</Typography>
               <Button component={Link} to="/software-update" onClick={() => setShowVersionDialog(false)}>Software update</Button>
             </>}
-            {!versionInfo.update?.dashboard_path && <>
+            {!updatePage && <>
             <Typography variant="caption" color="text.secondary" display="block">
               Update Status
             </Typography>

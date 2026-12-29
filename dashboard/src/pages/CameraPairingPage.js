@@ -95,7 +95,8 @@ function CameraReview() {
         </Typography>
         {pending.sign_in === true && (
           <Typography variant="body2" color="text.secondary">
-            Signed-in MDS users can also open PixEagle as Viewers.
+            Signed-in MDS users can also open PixEagle as Viewers. Viewer access includes downloading
+            available recordings and model files.
           </Typography>
         )}
       </Box>

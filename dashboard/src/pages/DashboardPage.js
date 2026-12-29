@@ -62,8 +62,11 @@ const DashboardPage = () => {
   const [configDrawerOpen, setConfigDrawerOpen] = useState(false);
   const [smartModelSetupRequested, setSmartModelSetupRequested] = useState(false);
   const smartModelRetryRef = useRef(false);
-  const { hasScope } = useAuthSession();
+  const { delegated, hasScope } = useAuthSession();
   const canExecuteActions = hasScope('actions:execute');
+  const canRecord = hasScope('recordings:write');
+  const canConfigure = hasScope('config:read');
+  const canControl = hasScope('control:write');
   const gimbalControl = useGimbalControl(canExecuteActions);
   const cameraTracking = gimbalControl.enabled && gimbalControl.status?.target_engine !== 'local';
 
@@ -98,7 +101,7 @@ const DashboardPage = () => {
     config: operatorUiConfig,
     loading: operatorUiLoading,
     error: operatorUiError,
-  } = useConfigSection('OperatorUI');
+  } = useConfigSection(canConfigure ? 'OperatorUI' : null);
   const requireFollowStartConfirmation = (
     operatorUiLoading
     || Boolean(operatorUiError)
@@ -315,13 +318,13 @@ const DashboardPage = () => {
     const key = e.key.toLowerCase();
     if (key === 'm' && !trackerModeControlsBlocked && canExecuteActions) {
       handleToggleSmartMode();
-    } else if (key === 'r') {
+    } else if (key === 'r' && canRecord) {
       apiFetch(endpoints.recordingToggle, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
       }).catch((err) => console.error('Recording toggle failed:', err));
     }
-  }, [canExecuteActions, trackerModeControlsBlocked]);  // eslint-disable-line react-hooks/exhaustive-deps
+  }, [canExecuteActions, canRecord, trackerModeControlsBlocked]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     window.addEventListener('keydown', handleKeyboardShortcut);
@@ -378,7 +381,7 @@ const DashboardPage = () => {
           />
 
           <Grid container spacing={1.5} alignItems="flex-start" sx={{ width: '100%', m: 0 }}>
-            <Grid item xs={12} lg={8} sx={{ order: { xs: 1, lg: 1 } }}>
+            <Grid item xs={12} lg={canExecuteActions ? 8 : 12} sx={{ order: { xs: 1, lg: 1 } }}>
               <Paper variant="outlined" sx={{ overflow: 'hidden', position: 'relative', borderRadius: 1 }}>
                 <RecordingIndicator />
                 <BoundingBoxDrawer
@@ -402,7 +405,14 @@ const DashboardPage = () => {
                   sx={{
                     p: 1.25,
                     display: 'grid',
-                    gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'minmax(220px, 1fr) auto minmax(150px, 0.7fr)' },
+                    gridTemplateColumns: {
+                      xs: 'minmax(0, 1fr)',
+                      sm: [
+                        'minmax(220px, 1fr)',
+                        canControl && 'auto',
+                        canRecord && 'minmax(150px, 0.7fr)',
+                      ].filter(Boolean).join(' '),
+                    },
                     gap: 1.25,
                     alignItems: 'center',
                   }}
@@ -425,13 +435,13 @@ const DashboardPage = () => {
                       <StreamingStatusIndicator />
                     </Box>
                   </Stack>
-                  <OSDToggle compact onEnabledChange={setOperatorOverlaysVisible} />
-                  <RecordingQuickControl />
+                  {canControl && <OSDToggle compact onEnabledChange={setOperatorOverlaysVisible} />}
+                  {canRecord && <RecordingQuickControl />}
                 </Box>
               </Paper>
             </Grid>
 
-            <Grid item xs={12} lg={4} sx={{ order: { xs: 2, lg: 2 } }}>
+            {canExecuteActions && <Grid item xs={12} lg={4} sx={{ order: { xs: 2, lg: 2 } }}>
               <Stack spacing={1.5}>
                 {gimbalControl.enabled && <Paper variant="outlined" sx={{ borderRadius: 1 }}>
                   <GimbalControlPanel control={gimbalControl} />
@@ -482,19 +492,19 @@ const DashboardPage = () => {
                   <FollowerQuickControl />
                 </Paper>
               </Stack>
-            </Grid>
+            </Grid>}
           </Grid>
 
           <Grid container spacing={1.5} sx={{ width: '100%', m: 0 }}>
-            <Grid item xs={12} md={4}>
+            <Grid item xs={12} md={delegated ? 6 : 4}>
               <TrackerStatusCard />
             </Grid>
-            <Grid item xs={12} md={4}>
+            <Grid item xs={12} md={delegated ? 6 : 4}>
               <FollowerStatusCard followerData={followerData} />
             </Grid>
-            <Grid item xs={12} md={4}>
+            {!delegated && <Grid item xs={12} md={4}>
               <CircuitBreakerStatusCard />
-            </Grid>
+            </Grid>}
           </Grid>
 
           <Accordion
@@ -513,10 +523,10 @@ const DashboardPage = () => {
             </AccordionSummary>
             <AccordionDetails sx={{ px: 0, pt: 0 }}>
             <Grid container spacing={2}>
-              <Grid item xs={12} md={6}>
+              {canConfigure && <Grid item xs={12} md={6}>
                 <SafetyConfigCard followerName={currentProfile?.mode} />
-              </Grid>
-              <Grid item xs={12} md={6}>
+              </Grid>}
+              <Grid item xs={12} md={canConfigure ? 6 : 12}>
                 <StreamingStats />
               </Grid>
             </Grid>
@@ -526,7 +536,7 @@ const DashboardPage = () => {
       )}
 
       {/* Quick Config Drawer */}
-      <QuickConfigDrawer open={configDrawerOpen} onClose={() => setConfigDrawerOpen(false)} />
+      {canConfigure && <QuickConfigDrawer open={configDrawerOpen} onClose={() => setConfigDrawerOpen(false)} />}
 
       {/* Snackbar */}
       <Snackbar

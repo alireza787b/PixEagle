@@ -42,7 +42,7 @@ const AuthStatusMenu = () => {
     return null;
   }
 
-  const label = delegated ? 'MDS Viewer' : (principal?.subject || principal?.role || 'operator');
+  const label = delegated ? 'MDS Viewer · Read-only' : (principal?.subject || principal?.role || 'operator');
 
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 0.25, sm: 0.5 }, minWidth: 0 }}>
@@ -58,7 +58,7 @@ const AuthStatusMenu = () => {
           sx={{
             color: 'inherit',
             borderColor: 'rgba(255,255,255,0.55)',
-            maxWidth: { xs: 126, sm: 180 },
+            maxWidth: delegated ? 'none' : { xs: 126, sm: 180 },
             '& .MuiChip-label': {
               minWidth: 0,
               overflow: 'hidden',

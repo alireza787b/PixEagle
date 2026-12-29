@@ -47,7 +47,7 @@ test('labels a delegated session and offers its local sign out', () => {
   mockAuthSession = { ...mockAuthSession, delegated: true, principal: { subject: 'mds:fixture', role: 'viewer' } };
   render(<AuthStatusMenu />);
 
-  expect(screen.getByText('MDS Viewer')).toBeVisible();
+  expect(screen.getByText('MDS Viewer · Read-only')).toBeVisible();
   expect(screen.queryByText('mds:fixture')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /Manage account/ })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'sign out' }));

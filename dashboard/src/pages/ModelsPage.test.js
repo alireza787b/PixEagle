@@ -7,6 +7,11 @@ const mockResetUpload = jest.fn();
 const mockSwitchModel = jest.fn();
 const mockRefetch = jest.fn();
 let mockModelsState;
+let mockScopes;
+
+jest.mock('../context/AuthSessionContext', () => ({
+  useAuthSession: () => ({ hasScope: (scope) => mockScopes.includes(scope) }),
+}));
 
 jest.mock('../hooks/useModels', () => ({
   useModels: () => mockModelsState,
@@ -28,6 +33,7 @@ jest.mock('../services/apiClient', () => ({
 describe('ModelsPage local model registration', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockScopes = ['models:read', 'models:select', 'models:manage'];
     mockUploadModel.mockResolvedValue({ success: true, filename: 'trusted.pt' });
     mockModelsState = {
       models: {},
@@ -187,6 +193,29 @@ describe('ModelsPage local model registration', () => {
     });
     expect(await screen.findByText('Selected for Smart Mode: alternate.pt')).toBeInTheDocument();
     expect(mockRefetch).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    ['viewer', ['models:read'], false],
+    ['operator', ['models:read', 'models:select'], true],
+  ])('shows the permitted inventory controls for a %s', (_role, scopes, canSelect) => {
+    mockScopes = scopes;
+    mockModelsState.models = {
+      alternate: { name: 'alternate.pt', path: 'models/alternate.pt', task: 'obb' },
+    };
+
+    render(<ModelsPage />);
+
+    expect(screen.getByText('alternate.pt')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Download .pt file' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Add Model')).not.toBeInTheDocument();
+    const select = screen.queryByRole('button', { name: 'Select alternate.pt for Smart Mode' });
+    if (canSelect) {
+      expect(select).toBeVisible();
+    } else {
+      expect(select).not.toBeInTheDocument();
+    }
   });
 
   test('uses immutable ids when two models share a display name', () => {

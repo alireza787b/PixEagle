@@ -25,6 +25,11 @@ const detectBasePath = () => {
   return match ? match[1] : '';
 };
 
+const NativeSessionPage = ({ children }) => {
+  const { delegated } = useAuthSession();
+  return delegated ? <Navigate to="/dashboard" replace /> : children;
+};
+
 const basename = detectBasePath();
 const router = createBrowserRouter([
   {
@@ -44,8 +49,8 @@ const router = createBrowserRouter([
       { path: 'models', element: <ModelsPage /> },
       { path: 'logs', element: <LogsPage /> },
       { path: 'validation', element: <ValidationPage /> },
-      { path: 'software-update', element: <SoftwareUpdatePage /> },
-      { path: 'settings', element: <SettingsPage /> },
+      { path: 'software-update', element: <NativeSessionPage><SoftwareUpdatePage /></NativeSessionPage> },
+      { path: 'settings', element: <NativeSessionPage><SettingsPage /></NativeSessionPage> },
     ],
   },
 ], { basename, future: { v7_relativeSplatPath: true } });

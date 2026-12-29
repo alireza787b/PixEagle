@@ -62,6 +62,7 @@ import {
 } from '../hooks/useModels';
 import { endpoints } from '../services/apiEndpoints';
 import { downloadApiBlob } from '../services/apiClient';
+import { useAuthSession } from '../context/AuthSessionContext';
 
 /** Format file size in bytes to a human-readable string. */
 const formatSize = (bytes) => {
@@ -86,6 +87,9 @@ const detectModelType = (name) => {
 };
 
 const ModelsPage = () => {
+  const { hasScope } = useAuthSession();
+  const canManage = hasScope('models:manage');
+  const canSelect = hasScope('models:select');
   const {
     models,
     currentModel,
@@ -250,7 +254,7 @@ const ModelsPage = () => {
           Detection Models
         </Typography>
         <Box sx={{ flex: 1 }} />
-        <Tooltip title="Revalidate trusted models and rebuild metadata">
+        {canManage && <Tooltip title="Revalidate trusted models and rebuild metadata">
           <span>
             <IconButton
               onClick={() => { rescan(); showSnackbar('Rescanning model files...', 'info'); }}
@@ -260,7 +264,7 @@ const ModelsPage = () => {
             <SyncIcon />
             </IconButton>
           </span>
-        </Tooltip>
+        </Tooltip>}
         <Tooltip title="Refresh">
           <IconButton onClick={refetch} size="small">
             <RefreshIcon />
@@ -383,7 +387,7 @@ const ModelsPage = () => {
               <Box sx={{ p: 4, textAlign: 'center' }}>
                 <SmartToyIcon sx={{ fontSize: 48, color: 'text.disabled', mb: 1 }} />
                 <Typography color="text.secondary">
-                  No models found. Upload a model below.
+                  {canManage ? 'No models found. Upload a model below.' : 'No models found.'}
                 </Typography>
               </Box>
             ) : (
@@ -481,7 +485,7 @@ const ModelsPage = () => {
                                   <DownloadIcon sx={{ fontSize: 18 }} />
                                 </IconButton>
                               </Tooltip>
-                              <Tooltip title={isSelected ? 'Already selected' : 'Select for Smart Mode'}>
+                              {canSelect && <Tooltip title={isSelected ? 'Already selected' : 'Select for Smart Mode'}>
                                 <span>
                                   <IconButton
                                     size="small"
@@ -500,8 +504,8 @@ const ModelsPage = () => {
                                       : <RadioButtonUncheckedIcon sx={{ fontSize: 18 }} />}
                                   </IconButton>
                                 </span>
-                              </Tooltip>
-                              <Tooltip title="Delete">
+                              </Tooltip>}
+                              {canManage && <Tooltip title="Delete">
                                 <span>
                                   <IconButton
                                     size="small"
@@ -512,7 +516,7 @@ const ModelsPage = () => {
                                     <DeleteIcon sx={{ fontSize: 18 }} />
                                   </IconButton>
                                 </span>
-                              </Tooltip>
+                              </Tooltip>}
                             </Box>
                           </TableCell>
                         </TableRow>
@@ -526,7 +530,7 @@ const ModelsPage = () => {
         </Grid>
 
         {/* Add Model Panel */}
-        <Grid item xs={12}>
+        {canManage && <Grid item xs={12}>
           <Card variant="outlined">
             <CardContent>
               <Typography variant="subtitle2" fontWeight={600} sx={{ mb: 1 }}>
@@ -630,13 +634,13 @@ const ModelsPage = () => {
               </Box>
             </CardContent>
           </Card>
-        </Grid>
+        </Grid>}
       </Grid>
       )}
 
       {/* Delete Confirmation Dialog */}
       <Dialog
-        open={deleteDialog.open}
+        open={canManage && deleteDialog.open}
         onClose={() => setDeleteDialog({ open: false, modelId: null, modelName: '' })}
         maxWidth="xs"
         fullWidth
