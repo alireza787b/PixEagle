@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## Version 7.7.0 (2026-12-29) - Camera-only operation and MDS station access
+
 - Give camera-only setups a stable installation ID shared by media and the
   authenticated integration context. Existing installations can add it by
   rerunning camera-only setup.
@@ -13,6 +15,9 @@
   recording, tracking and configuration actions.
 - Show the next setup step when the shared companion needs a camera-only
   assignment before the Linux browser lab can start.
+- Keep existing approval during a station transfer. A PixEagle administrator
+  can remove a lost station on the original camera and approve a new one.
+  Expiry of the preview credential alone leaves the approval renewable.
 
 ## Version 7.6.3 (2026-12-10) - Operator controls and guidance corrections
 
