@@ -147,7 +147,7 @@ and approve it again.
 
 ![PixEagle approval for simulated aircraft H1, showing the station and comparison code](images/mds-camera-approval.png)
 
-Each approved station has a separate read-only credential. PixEagle retains
+One station at a time can hold approval. PixEagle retains
 its verifier in private installation storage alongside the browser account
 store. MDS keeps the credential in its protected station store.
 
@@ -162,6 +162,33 @@ configured AI models. A PixEagle administrator manages the model catalog.
 MDS sign-out ends the PixEagle viewer session started with that MDS login.
 A disconnected viewer session expires within one minute. PixEagle sign-out
 ends the viewer session on that camera.
+
+### Move camera access or recover a lost station
+
+For a planned move, choose **Disconnect** in the old station’s **Fleet Ops**
+while the original camera is online. Wait for **Camera off**. At the new
+station choose **Connect**, check both addresses, aircraft and code again,
+then approve the new request. An early attempt leaves the existing approval
+in place. A preview credential can expire while its station can still renew it.
+
+If the old station is lost but you still have the original camera, use a
+native PixEagle administrator account.
+
+1. Open `/pixeagle/camera-pairing` on the camera’s verified HTTPS address.
+   Sign out of Viewer first if needed.
+2. Check the approved aircraft, mode, station and camera addresses.
+   Choose **Remove station**. **Back** keeps the approval.
+3. Choose **Remove access**. This ends the station’s preview, pending
+   renewal and Viewer access. Native sign-in and local tracking continue.
+   If the reply is missing or the approval changed, select **Check again**
+   and review the current station before deciding.
+4. Start **Connect** in MDS and approve a fresh request on the camera.
+
+If the original camera is gone, use the station’s administrator recovery
+procedure for an unreachable installation. Retiring it in MDS leaves removal
+on the missing camera unconfirmed. A replacement cannot confirm removal.
+Keep the original installation ID, approval files and credentials on their
+own device. Never copy or delete them to complete a transfer.
 
 ## Source Checkout Provenance
 

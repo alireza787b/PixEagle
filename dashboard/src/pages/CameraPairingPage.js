@@ -15,27 +15,106 @@ const messages = {
   declined: 'Request declined. You can close this tab.',
 };
 
-function matchesCamera({ operation_id, comparison, binding, expires_at }) {
+function matchesInstallation({ operation_id, binding }) {
   return typeof operation_id === 'string' && operation_id.length > 0
-    && typeof comparison === 'string' && /^[A-F0-9]{6}$/.test(comparison)
-    && Number.isSafeInteger(expires_at)
     && Number.isSafeInteger(binding?.hw_id) && binding.hw_id > 0
     && ['real', 'sitl'].includes(binding.runtime_mode)
-    && window.location.protocol === 'https:' && binding.camera_origin === window.location.origin
-    && binding.station_origin?.startsWith('https://')
-    && new URL(binding.station_origin).origin === binding.station_origin;
+    && window.location.protocol === 'https:'
+    && [binding.station_origin, binding.camera_origin].every(
+      (origin) => origin?.startsWith('https://') && new URL(origin).origin === origin
+    );
+}
+
+function matchesCamera(request) {
+  return matchesInstallation(request) && request.binding.camera_origin === window.location.origin
+    && typeof request.comparison === 'string' && /^[A-F0-9]{6}$/.test(request.comparison)
+    && Number.isSafeInteger(request.expires_at);
+}
+
+function StationAddresses({ binding }) {
+  return (
+    <Box component="dl" sx={{ overflowWrap: 'anywhere' }}>
+      <Typography component="dt" variant="caption" color="text.secondary">MDS station</Typography>
+      <Typography component="dd" fontWeight={500}>{binding.station_origin}</Typography>
+      <Typography component="dt" variant="caption" color="text.secondary" sx={{ mt: 1 }}>PixEagle camera</Typography>
+      <Typography component="dd">{binding.camera_origin}</Typography>
+    </Box>
+  );
+}
+
+function ApprovedStation({ approval, checkAgain }) {
+  const [phase, setPhase] = useState('review');
+  const { hw_id, runtime_mode } = approval.binding;
+  const remove = async () => {
+    if (phase !== 'confirm') return;
+    setPhase('saving');
+    try {
+      const result = await apiFetchJson(endpoints.cameraPairing, {
+        method: 'POST', body: JSON.stringify({ remove: approval }),
+      });
+      const confirmed = result?.operation_id === approval.operation_id
+        && result.state === 'revoked' && result.revision === approval.revision + 1;
+      setPhase(confirmed ? 'removed' : 'uncertain');
+    } catch (error) {
+      setPhase(error.response?.status === 409 ? 'changed' : 'uncertain');
+    }
+  };
+
+  if (phase === 'removed') {
+    return <Alert role="status" severity="success">Station access removed. Start a new connection in MDS.</Alert>;
+  }
+  if (phase === 'changed' || phase === 'uncertain') {
+    return (
+      <>
+        <Alert severity="warning">
+          {phase === 'changed' ? 'Camera access changed.' : 'Could not confirm removal.'} Check the current approval.
+        </Alert>
+        <Button onClick={checkAgain}>Check again</Button>
+      </>
+    );
+  }
+  return (
+    <>
+      <Typography fontWeight={600}>H{hw_id} · {runtime_mode.toUpperCase()} · Approved station</Typography>
+      <StationAddresses binding={approval.binding} />
+      {phase === 'review' ? (
+        <>
+          <Typography variant="body2">
+            Disconnect in MDS first. If you lost access to that station, remove it here.
+          </Typography>
+          <Button color="error" onClick={() => setPhase('confirm')}>Remove station</Button>
+        </>
+      ) : (
+        <>
+          <Alert severity="warning">
+            Remove this station’s access? Its preview and Viewer sessions will end. Local tracking can continue.
+          </Alert>
+          <Stack direction="row" spacing={1} justifyContent="flex-end">
+            <Button disabled={phase === 'saving'} onClick={() => setPhase('review')}>Back</Button>
+            <Button variant="contained" color="error" disabled={phase === 'saving'} onClick={remove}>
+              Remove access
+            </Button>
+          </Stack>
+        </>
+      )}
+    </>
+  );
 }
 
 function CameraReview() {
-  const [{ phase, pending }, setReview] = useState({ phase: 'loading' });
+  const [{ phase, pending, approved }, setReview] = useState({ phase: 'loading' });
 
   useEffect(() => {
     if (phase !== 'loading') return undefined;
     const controller = new AbortController();
     apiFetchJson(endpoints.cameraPairing, { cache: 'no-store', signal: controller.signal })
-      .then(({ pending: request }) => {
+      .then(({ pending: request, approved: current }) => {
         if (controller.signal.aborted) return;
-        if (request === null) setReview({ phase: 'empty' });
+        if (request === null && current) {
+          if (matchesInstallation(current) && Number.isSafeInteger(current.revision) && current.revision > 0) {
+            setReview({ phase: 'station', approved: current });
+          } else setReview({ phase: 'mismatch' });
+        } else if (request === null) setReview({ phase: 'empty' });
         else if (!matchesCamera(request)) setReview({ phase: 'mismatch' });
         else if (request.expires_at * 1000 <= Date.now()) setReview({ phase: 'expired' });
         else setReview({ phase: 'ready', pending: request });
@@ -75,6 +154,9 @@ function CameraReview() {
   };
 
   if (phase === 'loading') return <Typography role="status">Checking camera request…</Typography>;
+  if (approved) {
+    return <ApprovedStation approval={approved} checkAgain={() => setReview({ phase: 'loading' })} />;
+  }
   if (!pending) {
     const complete = phase === 'approved' || phase === 'declined';
     return (
@@ -85,7 +167,7 @@ function CameraReview() {
     );
   }
 
-  const { station_origin, camera_origin, hw_id, runtime_mode } = pending.binding;
+  const { hw_id, runtime_mode } = pending.binding;
   return (
     <>
       <Box>
@@ -100,12 +182,7 @@ function CameraReview() {
           </Typography>
         )}
       </Box>
-      <Box component="dl" sx={{ overflowWrap: 'anywhere' }}>
-        <Typography component="dt" variant="caption" color="text.secondary">MDS station</Typography>
-        <Typography component="dd" fontWeight={500}>{station_origin}</Typography>
-        <Typography component="dt" variant="caption" color="text.secondary" sx={{ mt: 1 }}>PixEagle camera</Typography>
-        <Typography component="dd">{camera_origin}</Typography>
-      </Box>
+      <StationAddresses binding={pending.binding} />
       <Box sx={{ bgcolor: 'action.hover', p: 2, borderRadius: 1, textAlign: 'center' }}>
         <Typography variant="body2">Allow only if this code matches the one in MDS.</Typography>
         <Typography component="p" variant="h4" sx={{ mt: 1, fontFamily: 'monospace', letterSpacing: '.12em' }}>

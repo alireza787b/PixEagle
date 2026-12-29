@@ -33,6 +33,11 @@ Direct MDS WebRTC uses PixEagle’s optional GStreamer sender and a reachable UD
 6. Sign out of the PixEagle administrator session to try the MDS Viewer workflow. In **Overview**, select the camera icon for a read-only preview. Choose **PixEagle** to open the dashboard in another tab. Check the aircraft ID, mode and **MDS Viewer · Read-only** label. If the preview pauses while you’re away, select **Retry** when you return.
 7. In **Fleet Ops**, use **Reconnect** to recover access. If a new code appears, repeat the approval. Choose **Disconnect** and confirm to stop sharing. When **Camera off** appears, the station has lost access. You can still use local tracking in PixEagle.
 
+**Moving to another station?** Disconnect on the original station while the
+camera is reachable. If that station is lost, a native PixEagle administrator
+can [remove its approval on the original camera](../../setup/setup-profiles.md#move-camera-access-or-recover-a-lost-station).
+A replacement installation always needs fresh approval.
+
 For standalone aircraft access later, use [the role restore procedure](../../setup/setup-profiles.md#restore-pixeagle-standalone-aircraft-access-later) on the installed checkout.
 
 The [silent GIF walkthrough](walkthrough.gif) and [synthetic MP4 source](h1.mp4) are included for a local demo. The artifacts were recorded on a software-only fixture. Physical camera, ARM64 board, and tablet acceptance remain separate checks.

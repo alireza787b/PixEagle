@@ -257,3 +257,107 @@ def test_pix_approval_loss_invalidates_the_viewer_immediately(station_camera):
         assert http.get(AUTH).json()["authenticated"]
         store.revoke(uuid4(), binding=binding, expected_revision=3)
         assert not http.get(AUTH).json()["authenticated"]
+
+
+PAIRING = "/api/v1/camera-pairing"
+
+
+def _mount_pairing(owner):
+    from classes.mds_camera_integration import CameraConsentDecision, CameraConsentStatus
+
+    owner.app.get(PAIRING, response_model=CameraConsentStatus)(owner.get_camera_pairing)
+    owner.app.post(PAIRING, response_model=CameraConsentDecision)(owner.decide_camera_pairing)
+
+
+def _native_client(http, owner, role):
+    runtime = owner.api_auth_runtime
+    session = runtime.session_store.create_session(username="fixture-" + role, role=role, ttl_seconds=60)
+    http.cookies.set(runtime.session_cookie_name, session.session_id)
+    data = http.get(AUTH).json()
+    return {"Origin": CAMERA, data["csrf_header_name"]: data["csrf_token"]}
+
+
+def test_local_removal_requires_admin_and_preserves_native_access(station_camera):
+    owner, binding, store, response_mode, _, _ = station_camera
+    _mount_pairing(owner)
+    with TestClient(owner.app, base_url=CAMERA) as http:
+        _callback(http, binding, _start(http, binding, response_mode))
+        assert http.get(FINISH, follow_redirects=False).status_code == 303
+        runtime = owner.api_auth_runtime
+        viewer = http.cookies[runtime.session_cookie_name]
+        auth = http.get(AUTH).json()
+        assert auth["delegated"]
+        viewer_headers = {"Origin": CAMERA, auth["csrf_header_name"]: auth["csrf_token"]}
+        assert http.get(PAIRING).status_code == 403
+        http.cookies.clear()
+        _native_client(http, owner, "operator")
+        assert http.get(PAIRING).status_code == 403
+        http.cookies.clear()
+        admin = _native_client(http, owner, "admin")
+        admin_cookie = http.cookies[runtime.session_cookie_name]
+        response = http.get(PAIRING)
+        assert response.status_code == 200 and response.headers["cache-control"] == "no-store"
+        approval = response.json()["approved"]
+        assert set(approval) == {"binding", "revision", "operation_id"}
+        assert approval["binding"] == binding.model_dump(mode="json")
+        payload = {"remove": approval}
+        assert http.post(PAIRING, json=payload, headers={"Origin": CAMERA}).status_code == 403
+        assert http.post(PAIRING, json=payload, headers={**admin, "Origin": "https://other.test"}).status_code == 403
+        assert http.post(PAIRING, json={**payload, "accept": True}, headers=admin).status_code == 422
+        http.cookies.clear()
+        http.cookies.set(runtime.session_cookie_name, viewer)
+        assert http.post(PAIRING, json=payload, headers=viewer_headers).status_code == 403
+        http.cookies.clear()
+        operator = _native_client(http, owner, "operator")
+        assert http.post(PAIRING, json=payload, headers=operator).status_code == 403
+        http.cookies.clear()
+        http.cookies.set(runtime.session_cookie_name, admin_cookie)
+        result = http.post(PAIRING, json=payload, headers=admin)
+        assert result.json() == {"state": "revoked", "revision": 4, "operation_id": approval["operation_id"]}
+        assert http.get(PAIRING).json() == {"pending": None, "approved": None}
+        assert http.post(PAIRING, json=payload, headers=admin).status_code == 409
+        assert http.get(AUTH).json()["principal"]["role"] == "admin"
+        assert store.sign_in_approval() is None
+        http.cookies.clear()
+        http.cookies.set(runtime.session_cookie_name, viewer)
+        assert not http.get(AUTH).json()["authenticated"]
+
+
+def test_removal_bound_to_original_camera_after_node_reenrollment(ready_camera, monkeypatch):
+    from classes import mds_camera_integration
+
+    owner, _, token, store, _, _ = ready_camera
+    _mount_pairing(owner)
+    with TestClient(owner.app, base_url=CAMERA) as http:
+        headers = _native_client(http, owner, "admin")
+        approval = http.get(PAIRING).json()["approved"]
+        monkeypatch.setattr(mds_camera_integration, "_mds_installation", lambda: {
+            "node_uuid": str(uuid4()), "hw_id": 1, "runtime_mode": "sitl",
+        })
+        assert owner.api_auth_runtime.camera_preview.authenticate(token, "camera.test") is None
+        with monkeypatch.context() as changed:
+            new_id = str(uuid4())
+            changed.setattr(mds_camera_integration, "camera_instance_id", lambda: new_id)
+            changed.setattr(mds_camera_integration, "INSTANCE_ID", new_id)
+            assert http.get(PAIRING).status_code == 503
+            assert http.post(PAIRING, json={"remove": approval}, headers=headers).status_code == 409
+            assert store.authenticate(token) is not None
+        assert http.get(PAIRING).json()["approved"] == approval
+        assert http.post(PAIRING, json={"remove": approval}, headers=headers).status_code == 200
+        assert store.authenticate(token) is None
+
+
+def test_existing_browser_approval_request_still_works(ready_camera):
+    owner, initial, _, store, _, propose = ready_camera
+    store.revoke(uuid4(), binding=initial.binding, expected_revision=1)
+    proposal, token = propose(revision=2)
+    store.stage(proposal)
+    _mount_pairing(owner)
+    with TestClient(owner.app, base_url=CAMERA) as http:
+        headers = _native_client(http, owner, "admin")
+        status = http.get(PAIRING).json()
+        assert status["approved"] is None
+        payload = {"operation_id": status["pending"]["operation_id"], "accept": True}
+        response = http.post(PAIRING, json=payload, headers=headers)
+        assert response.json() == {"operation_id": str(proposal.operation_id), "state": "approved", "revision": 3}
+        assert store.authenticate(token) == proposal

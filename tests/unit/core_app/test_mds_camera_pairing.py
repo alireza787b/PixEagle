@@ -297,3 +297,33 @@ def test_receipts_require_the_original_installation_on_the_verified_transport(pa
             with pytest.raises(ValueError, match="another installation"):
                 camera.local_request(request)
             data[field] = str(getattr(other, field))
+
+
+def test_local_removal_rechecks_the_exact_grant_and_cancels_pending_renewal(pairing):
+    store, _, binding, propose = pairing
+    initial, _ = propose()
+    store.stage(initial)
+    store.approve(initial.operation_id, administrator="admin", accept=True)
+    stale = store.approval_review()
+    rotation, token = propose("rotate", revision=1)
+    store.stage(rotation)
+    store.confirm_rotation(rotation.operation_id)
+    current = store.approval_review()
+    other = binding.model_copy(update={"station_id": uuid4(), "pairing_id": uuid4()})
+    for review in (stale, current.model_copy(update={"binding": other}),
+                   current.model_copy(update={"operation_id": uuid4()})):
+        with pytest.raises(CameraPairingConflict):
+            store.remove_approval(review)
+    pending, next_token = propose("rotate", revision=2)
+    store.stage(pending)
+    assert store.authenticate(token) and store.authenticate(next_token)
+    assert store.remove_approval(current)["state"] == "revoked"
+    assert not store.authenticate(token) and not store.authenticate(next_token)
+    with pytest.raises(CameraPairingConflict):
+        store.confirm_rotation(pending.operation_id)
+    fresh, fresh_token = propose(revision=3, binding=other)
+    store.stage(fresh)
+    store.approve(fresh.operation_id, administrator="admin", accept=True)
+    with pytest.raises(CameraPairingConflict):
+        store.remove_approval(current)
+    assert store.authenticate(fresh_token) == fresh

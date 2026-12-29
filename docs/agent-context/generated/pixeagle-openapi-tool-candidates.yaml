@@ -5,7 +5,7 @@ source:
   primary_file: src/classes/fastapi_handler.py
   files:
   - file: src/classes/fastapi_handler.py
-    sha256: e7a54fa8eeaffe0b19dbdaf3edd93b9689b5f3c35d469c490bc5fd2250d4e36e
+    sha256: ebb13b3b56e0683f326265c33e4029d1dffd4d31086f3431eca9745efeb53dec
   - file: src/classes/fastapi_api_v1_routes.py
     sha256: e78a4f44f9abf808602a866c81addf277ee0f599864b6b2f24417f16f47fb631
   - file: src/classes/api_v1_contracts.py

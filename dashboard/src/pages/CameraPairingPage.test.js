@@ -116,3 +116,40 @@ test('a lost reply requires a fresh read and never repeats approval', async () =
   expect(apiFetchJson.mock.calls.filter(([, options]) => options?.method === 'POST')).toHaveLength(1);
   expect(await screen.findByText(/no pending/i)).toBeVisible();
 });
+
+const approval = { operation_id: pending.operation_id, binding: pending.binding, revision: 3 };
+
+test('only explicit confirmation removes the reviewed station', async () => {
+  apiFetchJson.mockResolvedValueOnce({ pending: null, approved: approval })
+    .mockResolvedValueOnce({ state: 'revoked', operation_id: approval.operation_id, revision: 4 });
+  render(<CameraPairingPage />);
+  expect(await screen.findByText(/H42.*SITL.*Approved station/)).toBeVisible();
+  expect(screen.getByText('https://station.example')).toBeVisible();
+  expect(screen.getByText(origin)).toBeVisible();
+  expect(screen.queryByText('Allow camera')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByText('Remove station'));
+  fireEvent.click(screen.getByText('Back'));
+  expect(apiFetchJson).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByText('Remove station'));
+  fireEvent.click(screen.getByText('Remove access'));
+  expect(await screen.findByText(/station access removed/i)).toBeVisible();
+  expect(apiFetchJson).toHaveBeenLastCalledWith(endpoints.cameraPairing, {
+    method: 'POST', body: JSON.stringify({ remove: approval }),
+  });
+});
+
+test.each([
+  () => Promise.reject({ response: { status: 409 } }),
+  () => Promise.reject(new Error('lost response')),
+  () => Promise.resolve({ state: 'revoked', operation_id: 'changed', revision: 4 }),
+  () => Promise.resolve({ state: 'revoked', operation_id: approval.operation_id, revision: 7 }),
+])('a stale or lost removal result offers a read only', async (reply) => {
+  apiFetchJson.mockResolvedValueOnce({ pending: null, approved: approval })
+    .mockImplementationOnce(reply).mockResolvedValueOnce({ pending: null });
+  render(<CameraPairingPage />);
+  fireEvent.click(await screen.findByText('Remove station'));
+  fireEvent.click(screen.getByText('Remove access'));
+  fireEvent.click(await screen.findByText('Check again'));
+  expect(await screen.findByText(/no pending/i)).toBeVisible();
+  expect(apiFetchJson.mock.calls.filter(([, options]) => options?.method === 'POST')).toHaveLength(1);
+});

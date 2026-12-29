@@ -12,17 +12,24 @@ from pydantic import Field, UUID4
 
 from classes.aircraft_role import _mds_installation, camera_instance_id, mds_installed
 from classes.api_exposure_policy import is_loopback_host
-from classes.mds_camera_pairing import CameraBinding, CameraPairingStore, CameraProposal, _Record
+from classes.mds_camera_pairing import CameraApprovalReview, CameraBinding, CameraPairingStore, CameraProposal, _Record
 from classes.runtime_identity import INSTANCE_ID, RUNTIME_ID
 
 
 PREVIEW_CAPABILITY = "camera.preview.v1"
 
 
-class CameraConsentRequest(_Record):
+class CameraApprovalRequest(_Record):
     operation_id: UUID4
     accept: bool = Field(strict=True)
     sign_in: bool | None = Field(default=None, strict=True)
+
+
+class CameraRemovalRequest(_Record):
+    remove: CameraApprovalReview
+
+
+CameraConsentRequest = CameraApprovalRequest | CameraRemovalRequest
 
 
 class CameraConsentPreview(_Record):
@@ -35,11 +42,12 @@ class CameraConsentPreview(_Record):
 
 class CameraConsentStatus(_Record):
     pending: CameraConsentPreview | None
+    approved: CameraApprovalReview | None = None
 
 
 class CameraConsentDecision(_Record):
     operation_id: UUID4
-    state: Literal["approved", "declined"]
+    state: Literal["approved", "declined", "revoked"]
     revision: int
 
 
@@ -112,6 +120,12 @@ class CameraIntegration:
             str(binding.instance_id), str(binding.node_uuid), binding.hw_id, binding.runtime_mode, binding.camera_origin
         ) != (instance, installed["node_uuid"], installed["hw_id"], installed["runtime_mode"], self.origin):
             raise ValueError("The camera proposal belongs to another installation")
+
+    def require_local_approval(self, review: CameraApprovalReview):
+        # A re-enrolled node may have a different UUID. Only the original
+        # camera installation can remove its saved grant through local review.
+        if camera_instance_id() != INSTANCE_ID or str(review.binding.instance_id) != INSTANCE_ID:
+            raise ValueError("This approval belongs to a different camera installation")
 
     def require_current_consent(self, pending):
         self._require_binding(CameraBinding.model_validate(pending["binding"]))

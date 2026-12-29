@@ -18,7 +18,7 @@ from dataclasses import dataclass, replace
 from functools import partial
 import json
 from classes.parameters import Parameters
-from classes.mds_camera_integration import CameraConsentRequest, CameraIntegration, jpeg_video_identity
+from classes.mds_camera_integration import CameraConsentRequest, CameraIntegration, CameraRemovalRequest, jpeg_video_identity
 from classes.mds_camera_local import CameraLocalError, serve as serve_camera_pairing
 from classes.camera_sign_in import CameraSignIn
 from classes import api_v1_camera_sign_in
@@ -2123,7 +2123,10 @@ class FastAPIHandler:
             pending = camera.store.pending_consent() if camera else None
             if pending is not None:
                 camera.require_current_consent(pending)
-            return {"pending": pending}
+            approved = camera.store.approval_review() if camera and pending is None else None
+            if approved is not None:
+                camera.require_local_approval(approved)
+            return {"pending": pending, "approved": approved}
         except (OSError, ValueError):
             raise HTTPException(503, "Camera approval needs local setup review.") from None
 
@@ -2133,7 +2136,11 @@ class FastAPIHandler:
             raise HTTPException(409, "Camera-only setup and secure browser access are required.")
         if request.headers.get("origin") != camera.origin:
             raise HTTPException(403, "Open the verified camera address to approve the station.")
+        response.headers["Cache-Control"] = "no-store"
         try:
+            if isinstance(data, CameraRemovalRequest):
+                camera.require_local_approval(data.remove)
+                return camera.store.remove_approval(data.remove)
             pending = camera.store.pending_consent()
             if pending is None or pending["operation_id"] != str(data.operation_id):
                 raise ValueError("The camera proposal has changed")
@@ -2141,8 +2148,7 @@ class FastAPIHandler:
             result = camera.store.approve(data.operation_id, administrator=principal.subject, accept=data.accept,
                                          sign_in=data.sign_in)
         except (OSError, ValueError):
-            raise HTTPException(409, "The camera proposal is no longer available. Review it in MDS.") from None
-        response.headers["Cache-Control"] = "no-store"
+            raise HTTPException(409, "Camera access changed. Check the current approval again.") from None
         return result
 
     camera_sign_in_capability = api_v1_camera_sign_in.camera_sign_in_capability

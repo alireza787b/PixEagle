@@ -55,6 +55,12 @@ class CameraBinding(_Record):
         return value
 
 
+class CameraApprovalReview(_Record):
+    operation_id: UUID4
+    binding: CameraBinding
+    revision: int = Field(strict=True, gt=0)
+
+
 class CameraSignInKey(_Record):
     kty: Literal["RSA"]
     kid: str = Field(pattern=r"^[A-Za-z0-9_.-]{1,128}$")
@@ -254,6 +260,29 @@ class CameraPairingStore:
                 self._save_sign_in(_SignInState(pending=pending_sign_in, approved=current))
             state = self._save(state, pending=proposal.model_copy(update={"sign_in": None}))
             return self._status(state, proposal.operation_id)
+
+    @staticmethod
+    def _approval_review(state):
+        if state.grant is None:
+            return None
+        proposal = state.grant.proposal
+        return CameraApprovalReview(operation_id=proposal.operation_id, binding=proposal.binding,
+                                    revision=state.revision)
+
+    def approval_review(self):
+        with self.lock:
+            return self._approval_review(self._load())
+
+    def remove_approval(self, review: CameraApprovalReview):
+        with self.lock:
+            state = self._load()
+            if self._approval_review(state) != review:
+                raise CameraPairingConflict("The reviewed station approval changed")
+            if (state.pending and state.pending.binding != review.binding
+                    and state.pending.expires_at > self.clock()):
+                raise CameraPairingConflict("Review the pending request first")
+            return self._finish(state, review.operation_id, "revoked", grant=None,
+                                pairing_id=review.binding.pairing_id)
 
     def pending_consent(self) -> dict | None:
         with self.lock:

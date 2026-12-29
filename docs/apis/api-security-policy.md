@@ -176,6 +176,19 @@ the protected camera pairing file. The approval stays bound to the station,
 camera and local enrollment across preview credential renewal. Standard
 camera pairing remains available on earlier builds.
 
+The existing administrator-only `/api/v1/camera-pairing` page API can
+also remove an approval. The browser submits the reviewed binding, operation
+and revision together. PixEagle verifies the original installation and
+rejects stale reviews. Removal clears the grant and pending renewal together.
+The local administrator can do this after node re-enrollment on that camera.
+
+On the authenticated local exchange, a fresh Connect blocked by another
+approval returns `station_in_use` with its operation ID and expected revision.
+A bound withdrawal may receive `approval_absent` for that pairing only.
+A different installation, an unknown operation status or a transport timeout
+cannot confirm withdrawal. Expiring a preview credential leaves the approval
+renewable until explicit removal.
+
 The fleet dashboard opens the approved camera over HTTPS. The camera starts
 an OpenID Connect authorization-code flow with PKCE and receives the code
 through a form POST from the approved MDS origin. A short-lived Secure,
