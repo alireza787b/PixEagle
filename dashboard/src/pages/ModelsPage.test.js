@@ -195,10 +195,7 @@ describe('ModelsPage local model registration', () => {
     expect(mockRefetch).toHaveBeenCalledTimes(1);
   });
 
-  test.each([
-    ['viewer', ['models:read'], false],
-    ['operator', ['models:read', 'models:select'], true],
-  ])('shows the permitted inventory controls for a %s', (_role, scopes, canSelect) => {
+  function renderInventory(scopes) {
     mockScopes = scopes;
     mockModelsState.models = {
       alternate: { name: 'alternate.pt', path: 'models/alternate.pt', task: 'obb' },
@@ -210,12 +207,16 @@ describe('ModelsPage local model registration', () => {
     expect(screen.getByRole('button', { name: 'Download .pt file' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
     expect(screen.queryByText('Add Model')).not.toBeInTheDocument();
-    const select = screen.queryByRole('button', { name: 'Select alternate.pt for Smart Mode' });
-    if (canSelect) {
-      expect(select).toBeVisible();
-    } else {
-      expect(select).not.toBeInTheDocument();
-    }
+  }
+
+  test('a viewer can download models without choosing one for Smart Mode', () => {
+    renderInventory(['models:read']);
+    expect(screen.queryByRole('button', { name: 'Select alternate.pt for Smart Mode' })).not.toBeInTheDocument();
+  });
+
+  test('an operator can choose a model for Smart Mode', () => {
+    renderInventory(['models:read', 'models:select']);
+    expect(screen.getByRole('button', { name: 'Select alternate.pt for Smart Mode' })).toBeVisible();
   });
 
   test('uses immutable ids when two models share a display name', () => {
