@@ -93,8 +93,8 @@ If you skipped service setup, install it with
 
 ### Restore PixEagle standalone aircraft access later
 
-If the camera is paired, first use **Fleet Ops → Camera → Remove access →
-Disconnect** while the companion is reachable. Wait for confirmation before
+If the camera is paired, use **Fleet Ops → ⋯ → Camera → Disconnect** and
+confirm while the companion is reachable. Wait for confirmation before
 removing either product. Disconnecting ends station access and leaves local
 tracking available. If the companion is offline, MDS blocks access immediately
 and waits for the original companion to acknowledge removal.
@@ -138,10 +138,11 @@ runs its own video player.
 Sign in to PixEagle as an administrator, then compare the aircraft, station
 and code shown in both tabs. **Allow camera** approves that station for video access.
 When the request includes MDS sign-in, approval also lets MDS users open this
-dashboard as individual viewers. Sign out of the setup administrator before
+dashboard as individual viewers. This includes downloading available recordings
+and model files. Sign out of the setup administrator before
 trying the viewer link from that browser.
 **Decline** ends the request. After approval, return to MDS and wait for
-**Connected**. If **Reconnect** requests a new code, compare it in both tabs
+**Camera connected**. If **Reconnect** requests a new code, compare it in both tabs
 and approve it again.
 
 ![PixEagle approval for simulated aircraft H1, showing the station and comparison code](images/mds-camera-approval.png)
@@ -150,8 +151,8 @@ Each approved station has a separate read-only credential. PixEagle retains
 its verifier in private installation storage alongside the browser account
 store. MDS keeps the credential in its protected station store.
 
-In MDS Overview, open the aircraft preview and select **Open PixEagle**. A
-paired MDS viewer session uses the normal PixEagle dashboard. If a separate
+In MDS Overview, open the aircraft preview and select **PixEagle**. Check the
+aircraft ID and mode beside **MDS Viewer · Read-only** in the new tab. If a separate
 PixEagle account is already signed in, choose **Open PixEagle** to keep using
 that account or sign out before opening the MDS viewer again. If station
 sign-in cannot finish, choose **Sign in to PixEagle** for the native sign-in.

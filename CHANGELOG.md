@@ -8,7 +8,11 @@
 - Offer camera-only setup on Linux companions with MDS. Keep browser video
   available while deferring PixEagle aircraft connections and local flight services.
 - Approve MDS camera access with a comparison code and support adaptive
-  WebRTC preview, JPEG fallback, and an MDS Viewer sign-in.
+  WebRTC preview, JPEG fallback, and an MDS Viewer sign-in. Identify the
+  approved aircraft and mode in the Viewer header and hide unavailable
+  recording, tracking and configuration actions.
+- Show the next setup step when the shared companion needs a camera-only
+  assignment before the Linux browser lab can start.
 
 ## Version 7.6.3 (2026-12-10) - Operator controls and guidance corrections
 
