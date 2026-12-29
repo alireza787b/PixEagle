@@ -214,6 +214,10 @@ class CameraPairingStore:
             now = self.clock()
             if state.last_operation_id == proposal.operation_id:
                 # A terminal operation can be read back and never performed again.
+                if (state.last_pairing_id != proposal.binding.pairing_id or
+                        (state.last_outcome == "approved" and state.grant is not None
+                         and state.grant.proposal.binding != proposal.binding)):
+                    raise CameraPairingConflict("The camera proposal binding changed")
                 return self._receipt(state, proposal.operation_id)
             if state.pending is not None and state.pending.operation_id == proposal.operation_id:
                 staged_sign_in = self._pending_sign_in(self._load_sign_in(), state.pending) if proposal.kind == "connect" else None
@@ -232,8 +236,15 @@ class CameraPairingStore:
                     (state.pending is not None and state.pending.expires_at > now)):
                 raise CameraPairingConflict("Review the current camera approval")
             if proposal.kind == "connect":
-                if state.grant is not None and state.grant.proposal.preview_expires_at > now:
-                    raise CameraPairingConflict("Disconnect the previous station before approving another")
+                if state.grant is not None:
+                    # Preview expiry still allows renewal. Only explicit removal advances
+                    # the revision and makes a different station eligible to connect.
+                    owner = state.grant.proposal.binding
+                    if (owner.instance_id != proposal.binding.instance_id
+                            or owner.pairing_id == proposal.binding.pairing_id):
+                        raise CameraPairingConflict("Review the current camera approval")
+                    return {"operation_id": str(proposal.operation_id), "state": "station_in_use",
+                            "revision": state.revision}
             elif state.grant.proposal.binding != proposal.binding:
                 raise CameraPairingConflict("Reapprove this station before replacing the video credential")
             if proposal.sign_in is not None:
@@ -294,20 +305,40 @@ class CameraPairingStore:
         with self.lock:
             state = self._load()
             if state.last_operation_id == operation_id:
+                if state.last_pairing_id != binding.pairing_id or state.last_outcome not in {"revoked", "approval_absent"}:
+                    raise CameraPairingConflict("The withdrawal does not match the previous operation")
                 return self._status(state, operation_id)
-            subject = state.grant.proposal if state.grant is not None else state.pending
-            if subject is None and expected_revision > state.revision:
+
+            grant = state.grant.proposal if state.grant else None
+            pending = state.pending
+            for record in (grant, pending):
+                if record and (record.binding.instance_id != binding.instance_id or
+                               (record.binding.pairing_id == binding.pairing_id and record.binding != binding)):
+                    raise CameraPairingConflict("The camera binding changed")
+            if expected_revision > state.revision:
+                if grant or pending:
+                    raise CameraPairingConflict("The station approval changed")
+                # A restored or empty store must also fence the missing revision.
+                state = state.model_copy(update={"revision": expected_revision})
                 return self._finish(state, operation_id, "approval_absent", grant=None, pairing_id=binding.pairing_id)
-            if expected_revision > state.revision or (
-                    subject is None and expected_revision != state.revision and state.last_pairing_id != binding.pairing_id):
-                raise CameraPairingConflict("The station approval changed")
-            if (subject is not None and subject.binding != binding
-                    and state.pending is not None and state.pending.binding == binding):
-                return self._finish(state, operation_id, "revoked", grant=state.grant,
-                                    pairing_id=binding.pairing_id)
-            if subject is not None and subject.binding != binding:
-                raise CameraPairingConflict("This station does not own the camera approval")
-            return self._finish(state, operation_id, "revoked", grant=None, pairing_id=binding.pairing_id)
+
+            owns_grant = grant is not None and grant.binding == binding
+            owns_pending = pending is not None and pending.binding == binding
+            if not grant and not pending and state.last_pairing_id == binding.pairing_id:
+                return self._finish(state, operation_id, "revoked", grant=None, pairing_id=binding.pairing_id)
+            if not owns_grant and not owns_pending:
+                # A different grant or a newer revision prevents a delayed stage.
+                # Preserve the other station's receipt, pending work and revision.
+                if grant or state.revision > expected_revision:
+                    return {"operation_id": str(operation_id), "state": "approval_absent",
+                            "revision": state.revision}
+                if pending and pending.expires_at > self.clock():
+                    raise CameraPairingConflict("Another station is awaiting approval")
+                return self._finish(state, operation_id, "approval_absent", grant=None, pairing_id=binding.pairing_id)
+            if pending and not owns_pending and pending.expires_at > self.clock():
+                raise CameraPairingConflict("Another station is awaiting approval")
+            return self._finish(state, operation_id, "revoked", grant=None if owns_grant else state.grant,
+                                pairing_id=binding.pairing_id)
 
     def _require_pending(self, state, operation_id, kind):
         proposal = state.pending

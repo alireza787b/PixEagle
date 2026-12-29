@@ -108,17 +108,19 @@ def test_missing_local_grant_requests_approval_without_writing(pairing):
 def test_disconnect_after_total_local_store_loss_confirms_absence_once(pairing):
     store, _, binding, request = pairing
     operation = uuid4()
-    absent = {"operation_id": str(operation), "state": "approval_absent", "revision": 1}
+    absent = {"operation_id": str(operation), "state": "approval_absent", "revision": 8}
     assert store.revoke(operation, binding=binding, expected_revision=7) == absent
     assert CameraPairingStore(store.path).revoke(operation, binding=binding, expected_revision=7) == absent
 
-    proposal, bearer = request(revision=1)
+    with pytest.raises(CameraPairingConflict):
+        store.stage(request(revision=7)[0])
+    proposal, bearer = request(revision=8)
     store.stage(proposal)
     with pytest.raises(CameraPairingConflict):
-        store.revoke(uuid4(), binding=binding, expected_revision=7)
+        store.revoke(uuid4(), binding=binding, expected_revision=10)
     store.approve(proposal.operation_id, administrator="local-admin", accept=True)
     with pytest.raises(CameraPairingConflict):
-        store.revoke(uuid4(), binding=binding, expected_revision=7)
+        store.revoke(uuid4(), binding=binding, expected_revision=10)
     assert store.authenticate(bearer) == proposal
 
 
@@ -178,8 +180,10 @@ def test_a_declined_proposal_can_be_cancelled_before_its_station_gets_the_receip
     other, token = request(revision=2, binding=binding.model_copy(update={"pairing_id": uuid4()}))
     store.stage(other)
     store.approve(other.operation_id, administrator="local-admin", accept=True)
-    with pytest.raises(CameraPairingConflict):
-        store.revoke(uuid4(), binding=binding, expected_revision=0)
+    # A late withdrawal can acknowledge absence without touching the new grant.
+    original = store.path.read_bytes()
+    assert store.revoke(uuid4(), binding=binding, expected_revision=0)["state"] == "approval_absent"
+    assert store.path.read_bytes() == original
     assert store.authenticate(token) == other
 
 
@@ -203,3 +207,93 @@ def test_preview_bearer_is_rejected_on_every_non_context_surface(pairing):
         assert not authorize_http_request(method=method, path=path, **options).allowed
     assert not authorize_websocket_request(path="/ws/video_feed", **options).allowed
     assert not authorize_websocket_request(path="/ws/webrtc_signaling", **options).allowed
+
+
+def test_other_station_cannot_displace_a_renewable_approval(pairing):
+    store, now, binding, propose = pairing
+    first, token = propose(preview_expires_at=now[0] + 241)
+    store.stage(first)
+    approved = store.approve(first.operation_id, administrator="admin", accept=True)
+    other = binding.model_copy(update={"station_id": uuid4(), "pairing_id": uuid4(),
+                                       "station_origin": "https://new.test"})
+    now[0] += 5
+    request, second_token = propose(binding=other, revision=1)
+    original = store.path.read_bytes()
+    rejection = {"state": "station_in_use", "operation_id": str(request.operation_id), "revision": 1}
+    assert store.stage(request) == rejection
+    assert store.authenticate(token) == first
+    revoke = uuid4()
+    absent = {"state": "approval_absent", "operation_id": str(revoke), "revision": 1}
+    assert store.revoke(revoke, binding=other, expected_revision=1) == absent
+    now[0] = first.preview_expires_at
+    assert store.stage(request) == rejection
+    assert store.pending_consent() is None
+    assert store.status(first.operation_id) == approved
+    assert store.path.read_bytes() == original
+    store.revoke(uuid4(), binding=binding, expected_revision=1)
+    with pytest.raises(CameraPairingConflict):
+        store.stage(request)
+    assert store.authenticate(second_token) is None
+    fresh, _ = propose(binding=other, revision=2)
+    assert store.stage(fresh)["state"] == "pending"
+
+
+def test_rejected_connect_and_absence_require_exact_installation_and_distinct_pairing(pairing):
+    store, _, binding, propose = pairing
+    first, _ = propose()
+    store.stage(first)
+    store.approve(first.operation_id, administrator="admin", accept=True)
+    for change in ({"station_id": uuid4()}, {"instance_id": uuid4(), "pairing_id": uuid4()}):
+        wrong = binding.model_copy(update=change)
+        with pytest.raises(CameraPairingConflict):
+            store.stage(propose(binding=wrong, revision=1)[0])
+        with pytest.raises(CameraPairingConflict):
+            store.revoke(uuid4(), binding=wrong, expected_revision=1)
+    another = binding.model_copy(update={"pairing_id": uuid4()})
+    with pytest.raises(CameraPairingConflict):
+        store.revoke(uuid4(), binding=another, expected_revision=2)
+    rotation, _ = propose("rotate", revision=1)
+    store.stage(rotation)
+    original = store.path.read_bytes()
+    assert store.revoke(uuid4(), binding=another, expected_revision=1)["state"] == "approval_absent"
+    assert store.path.read_bytes() == original
+    assert store.confirm_rotation(rotation.operation_id)["state"] == "approved"
+
+
+def test_withdrawal_cannot_clear_or_replay_an_unrelated_pending_proposal(pairing):
+    store, now, binding, propose = pairing
+    other = binding.model_copy(update={"pairing_id": uuid4()})
+    pending, _ = propose()
+    store.stage(pending)
+    with pytest.raises(CameraPairingConflict):
+        store.revoke(uuid4(), binding=other, expected_revision=0)
+    assert store.pending_consent()["operation_id"] == str(pending.operation_id)
+    now[0] = pending.expires_at
+    delayed, _ = propose(binding=other)
+    assert store.revoke(uuid4(), binding=other, expected_revision=0)["state"] == "approval_absent"
+    with pytest.raises(CameraPairingConflict):
+        store.stage(delayed)
+
+
+def test_receipts_require_the_original_installation_on_the_verified_transport(pairing, monkeypatch):
+    store, _, binding, propose = pairing
+    initial, _ = propose()
+    store.stage(initial)
+    store.approve(initial.operation_id, administrator="admin", accept=True)
+    camera = mds_camera_integration.CameraIntegration(binding.camera_origin, store)
+    enrollment = {"node_uuid": str(binding.node_uuid), "hw_id": 1, "runtime_mode": "sitl"}
+    monkeypatch.setattr(camera, "_installed", lambda: (str(binding.instance_id), enrollment))
+    other = binding.model_copy(update={"station_id": uuid4(), "pairing_id": uuid4()})
+    candidate, _ = propose(revision=1, binding=other)
+    stage = {"version": 1, "operation": "stage", "proposal": candidate.model_dump(mode="json")}
+    revoke = {"version": 1, "operation": "revoke", "operation_id": str(uuid4()),
+              "expected_revision": 1, "binding": other.model_dump(mode="json")}
+    assert camera.local_request(stage)["state"] == "station_in_use"
+    assert camera.local_request(revoke)["state"] == "approval_absent"
+    for field in ("node_uuid", "instance_id"):
+        for request in (stage, revoke):
+            data = request.get("proposal", request)["binding"]
+            data[field] = str(uuid4())
+            with pytest.raises(ValueError, match="another installation"):
+                camera.local_request(request)
+            data[field] = str(getattr(other, field))
