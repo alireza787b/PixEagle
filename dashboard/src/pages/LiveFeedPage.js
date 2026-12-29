@@ -26,7 +26,12 @@ import FullscreenVideoFrame from '../components/FullscreenVideoFrame';
 import { videoFeed, endpoints } from '../services/apiEndpoints';
 import { apiFetch, getMediaElementCrossOrigin } from '../services/apiClient';
 
+import { useAuthSession } from '../context/AuthSessionContext';
+
 const LiveFeedPage = () => {
+  const { hasScope } = useAuthSession();
+  const canRecord = hasScope('recordings:write');
+  const canControl = hasScope('control:write');
   const [loading, setLoading] = useState(true);
   const [streamingProtocol, setStreamingProtocol] = useState('auto'); // Default to 'auto'
   const [operatorOverlaysVisible, setOperatorOverlaysVisible] = useState(true);
@@ -88,13 +93,13 @@ const LiveFeedPage = () => {
   const handleKeyboardShortcut = useCallback((e) => {
     const tag = e.target.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target.isContentEditable) return;
-    if (e.key.toLowerCase() === 'r') {
+    if (canRecord && e.key.toLowerCase() === 'r') {
       apiFetch(endpoints.recordingToggle, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
       }).catch((err) => console.error('Recording toggle failed:', err));
     }
-  }, []);
+  }, [canRecord]);
 
   useEffect(() => {
     window.addEventListener('keydown', handleKeyboardShortcut);
@@ -156,15 +161,15 @@ const LiveFeedPage = () => {
       </FormControl>
 
       {/* OSD Toggle Control */}
-      <Box sx={{ mt: 2, mb: 2 }}>
+      {canControl && <Box sx={{ mt: 2, mb: 2 }}>
         <OSDToggle onEnabledChange={setOperatorOverlaysVisible} />
-      </Box>
+      </Box>}
 
       {/* Streaming Status Indicator */}
       <StreamingStatusIndicator />
 
       {/* GStreamer QGC Output Control */}
-      <GStreamerQGCPanel />
+      {canControl && <GStreamerQGCPanel />}
 
       {loading ? (
         <Box
@@ -199,7 +204,7 @@ const LiveFeedPage = () => {
           </FullscreenVideoFrame>
 
         {/* Recording Quick Controls */}
-        <Box sx={{ mt: 2 }}>
+        {canRecord && <Box sx={{ mt: 2 }}>
           <Card variant="outlined">
             <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
               <Typography
@@ -219,7 +224,7 @@ const LiveFeedPage = () => {
               <RecordingQuickControl />
             </CardContent>
           </Card>
-        </Box>
+        </Box>}
 
         <Box sx={{ mt: 2 }}>
           <Grid container spacing={2}>

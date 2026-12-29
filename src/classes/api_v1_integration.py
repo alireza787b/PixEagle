@@ -7,11 +7,13 @@ import asyncio
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
+from classes.aircraft_role import camera_instance_id
 from classes.api_security_types import APIPrincipalKind
 from classes.api_v1_contracts import APIIntegrationContextResponse
 from classes.api_v1_paths import API_V1_INTEGRATION_CONNECTION_PATH, API_V1_INTEGRATION_CONTEXT_PATH
 from classes.app_version import PIXEAGLE_VERSION
 from classes.backend_supervisor import supervisor_available
+from classes.mds_camera_integration import CameraPreviewContext
 from classes.parameters import Parameters
 from classes.runtime_identity import INSTANCE_ID, INSTANCE_ID_SOURCE, RUNTIME_ID
 
@@ -74,18 +76,25 @@ def context_snapshot(owner, principal):
         readiness={"connection_ready": not reasons, "following_allowed": False,
                    "reason_codes": reasons + ["following_status_required"]},
     )
+    if (getattr(controller, "camera_only", False) is True and INSTANCE_ID_SOURCE == "configured"
+            and camera_instance_id() == INSTANCE_ID):
+        payload.capabilities.append("camera.instance_id.v1")
     return payload.model_dump(mode="json")
 
 
 async def integration_context(owner, request, *, connect=False):
     path = API_V1_INTEGRATION_CONNECTION_PATH if connect else API_V1_INTEGRATION_CONTEXT_PATH
     principal = getattr(request.state, "api_principal", None)
-    if principal is None or principal.kind not in (APIPrincipalKind.SESSION, APIPrincipalKind.BEARER):
+    direct = {APIPrincipalKind.SESSION, APIPrincipalKind.BEARER}
+    if principal is None or (principal.kind not in direct and (connect or principal.kind != APIPrincipalKind.CAMERA_PREVIEW)):
         return owner._api_v1_error_response(
             status_code=401, code="native_credentials_required",
             detail="Native integration requires a browser session or scoped bearer credential.", path=path,
         )
     try:
+        if principal.kind == APIPrincipalKind.CAMERA_PREVIEW:
+            context = CameraPreviewContext(instance_id=INSTANCE_ID, runtime_id=RUNTIME_ID)
+            return JSONResponse(context.model_dump(mode="json"), headers={"Cache-Control": "no-store"})
         if connect:
             # Bound total time, including waiting for the lifecycle barrier.
             await asyncio.wait_for(owner.app_controller.observe_native_connection(), timeout=17.0)

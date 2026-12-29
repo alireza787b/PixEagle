@@ -26,6 +26,7 @@ Welcome to the PixEagle documentation. This guide will help you find the informa
 | [AI Accelerator Support](AI_ACCELERATOR_SUPPORT.md) | CUDA, Jetson, Raspberry Pi/ARM, and CPU/NCNN selection and verification |
 | [Dashboard software updates](setup/dashboard-updates.md) | Check for stable releases, preserve settings, and recover a previous installation |
 | [Setup Profiles](setup/setup-profiles.md) | Local dev, QGC field video, lab browser, and guarded production reverse-proxy profiles |
+| [PixEagle and MDS camera integration](integration/pix-mds-camera/README.md) | Opt-in camera-only operation, local tracking, MDS pairing, adaptive WebRTC, and MP4 walkthrough |
 | [Production Remote Runbook](setup/production-remote-reverse-proxy.md) | Linux credentials, nginx/TLS boundary, firewall, evidence, and rollback |
 | [Binary Download Policy](setup/binary-download-policy.md) | Pinned MAVSDK/MAVLink2REST assets, SHA-256 verification, overrides, and provenance |
 | [Raspberry Pi SD-card backup](setup/sd-card-backup.md) | Verified private image, PiShrink compression, cloning, read-back checks and the standalone cross-platform cloner app |

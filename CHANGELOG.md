@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+## Version 7.7.0 (2026-12-29) - Camera-only operation and MDS station access
+
+- Give camera-only setups a stable installation ID shared by media and the
+  authenticated integration context. Existing installations can add it by
+  rerunning camera-only setup.
+- Offer camera-only setup on Linux companions with MDS. Keep browser video
+  available while deferring PixEagle aircraft connections and local flight services.
+- Approve MDS camera access with a comparison code and support adaptive
+  WebRTC preview, JPEG fallback, and an MDS Viewer sign-in. Identify the
+  approved aircraft and mode in the Viewer header and hide unavailable
+  recording, tracking and configuration actions.
+- Show the next setup step when the shared companion needs a camera-only
+  assignment before the Linux browser lab can start.
+- Keep existing approval during a station transfer. A PixEagle administrator
+  can remove a lost station on the original camera and approve a new one.
+  Expiry of the preview credential alone leaves the approval renewable.
+
 ## Version 7.6.3 (2026-12-10) - Operator controls and guidance corrections
 
 - Keep Start available while arm, airborne or target readiness settles; retry

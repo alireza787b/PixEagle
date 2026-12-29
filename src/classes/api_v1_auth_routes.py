@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+import time
 from typing import Any, Optional
 
 from fastapi import Request, Response, status
@@ -77,11 +79,13 @@ def _set_session_cookie(
     session: APISessionRecord,
 ) -> None:
     runtime = owner.api_auth_runtime
+    ttl = (runtime.session_ttl_seconds if session.delegation is None
+           else max(0, math.ceil(session.expires_at - time.time())))
     response.set_cookie(
         key=runtime.session_cookie_name,
         value=session.session_id,
-        max_age=runtime.session_ttl_seconds,
-        expires=runtime.session_ttl_seconds,
+        max_age=ttl,
+        expires=ttl,
         path="/",
         secure=runtime.session_cookie_secure,
         httponly=True,
@@ -224,10 +228,13 @@ async def get_auth_session(owner: Any, request: Request) -> APIAuthSessionRespon
     principal = _principal_from_request(request)
     session: Optional[APISessionRecord] = runtime.session_record_for_principal(principal)
     session_principal = principal if session is not None else APIPrincipal.anonymous()
+    delegation = session.delegation if session is not None else None
     return APIAuthSessionResponse(
         authenticated=session is not None,
         auth_mode=runtime.mode,
         principal=_session_principal_payload(session_principal),
+        delegated=delegation is not None,
+        camera_label=delegation.camera_label if delegation is not None else None,
         csrf_required=runtime.browser_sessions_enabled,
         csrf_header_name=runtime.csrf_header_name,
         csrf_token=session.csrf_token if session is not None else None,
@@ -408,6 +415,8 @@ async def logout_auth_session(
     )
     revoked = runtime.revoke_session_id(session.session_id)
     _clear_session_cookie(owner, response)
+    if session.delegation is not None:
+        await session.delegation.service.sign_out(session.delegation)
     if not audit_ok:
         error_response = owner._api_v1_error_response(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -671,15 +680,18 @@ async def change_auth_password(
         return _account_runtime_unavailable(owner, API_V1_AUTH_PASSWORD_PATH)
     runtime = owner.api_auth_runtime
     principal = _principal_from_request(http_request)
-    if (
-        principal.kind != APIPrincipalKind.SESSION
-        or runtime.session_record_for_principal(principal) is None
-    ):
+    session = runtime.session_record_for_principal(principal)
+    if session is None:
         return owner._api_v1_error_response(
             status_code=status.HTTP_403_FORBIDDEN,
             code="browser_session_required",
             detail="A current browser session is required to change its password.",
             path=API_V1_AUTH_PASSWORD_PATH,
+        )
+    if session.delegation is not None:
+        return owner._api_v1_error_response(
+            status_code=status.HTTP_403_FORBIDDEN, code="station_account",
+            detail="Change this account's password in MDS.", path=API_V1_AUTH_PASSWORD_PATH,
         )
     attempt_key = _login_attempt_key(http_request, principal.subject)
     allowed, retry_after = runtime.login_attempt_allowed(attempt_key)

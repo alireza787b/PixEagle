@@ -131,7 +131,7 @@ EOF
 
 check_platform() {
     [[ "$(uname -s)" == "Linux" ]] || fail \
-        "PixEagle guided bootstrap currently supports Linux only; use a maintained Debian-family Linux host or WSL 2."
+        "PixEagle guided bootstrap currently supports Linux only. On Windows use Ubuntu in WSL 2. On macOS use an Ubuntu VM or a remote Linux host."
 
     local arch
     arch="$(uname -m)"
@@ -704,6 +704,16 @@ prompt_browser_access_mode() {
 start_browser_lab() {
     [[ "$SETUP_RECONCILED" == "true" ]] || return 0
 
+    local role_tool="$INSTALL_DIR/src/classes/aircraft_role.py"
+    if [[ -f "$role_tool" ]]; then
+        local role
+        role="$(python3 "$role_tool" --runtime-role)" || fail "Could not read the PixEagle aircraft assignment."
+        if [[ "$role" == "pending" ]]; then
+            BROWSER_LAB_MODE=pending
+            return 0
+        fi
+    fi
+
     local host="${PIXEAGLE_QUICK_DEMO_HOST:-}"
     local scope=""
     local allow_public=0
@@ -818,6 +828,13 @@ show_result() {
     printf '\n'
     if [[ "$SETUP_RECONCILED" == "true" ]]; then
         printf '%b------------------------------------------------------------%b\n' "$CYAN" "$NC"
+        if [[ "$BROWSER_LAB_MODE" == "pending" ]]; then
+            printf '   Camera-only setup pending. PixEagle is stopped.\n'
+            printf '   Source mode: %s\n' "$SOURCE_MODE"
+            printf '   Source HEAD: %s\n' "$SOURCE_HEAD"
+            printf '   Resume: cd %q && make init\n' "$INSTALL_DIR"
+            return 0
+        fi
         printf '%bPixEagle is ready%b\n' "$BOLD" "$NC"
         printf '%b------------------------------------------------------------%b\n' "$CYAN" "$NC"
         printf '   Source mode: %s\n' "$SOURCE_MODE"
@@ -843,7 +860,7 @@ show_result() {
         elif [[ "$EXISTING_CHECKOUT" == "true" ]]; then
             printf '   Service: existing installation and boot policy preserved\n'
         fi
-        printf '   PX4: route MAVLink to 127.0.0.1:14540 and 127.0.0.1:14569\n'
+        printf '   Simulator and companion setup: docs/INSTALLATION.md\n'
         printf '   Security: browser setup does not open TCP 50051; block it on untrusted interfaces\n'
         printf '   Guide: https://github.com/alireza787b/PixEagle/blob/main/docs/drone-interface/04-infrastructure/port-configuration.md\n'
     else

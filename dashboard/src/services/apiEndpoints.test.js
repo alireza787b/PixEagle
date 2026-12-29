@@ -15,6 +15,9 @@ describe('reverse-proxy endpoint selection', () => {
     } = require('./apiEndpoints');
 
     expect(apiConfig.isBehindProxy).toBe(true);
+    expect(endpoints.cameraPairing).toBe(
+      `${window.location.origin}/pixeagle-api/api/v1/camera-pairing`
+    );
     expect(endpoints.authSession).toBe(
       `${window.location.origin}/pixeagle-api/api/v1/auth/session`
     );

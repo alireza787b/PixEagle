@@ -42,3 +42,15 @@ test('keeps sign out as a separate explicit action', () => {
   fireEvent.click(screen.getByRole('button', { name: 'sign out' }));
   expect(mockAuthSession.logout).toHaveBeenCalledTimes(1);
 });
+
+test('labels a delegated session and offers its local sign out', () => {
+  mockAuthSession = { ...mockAuthSession, delegated: true, cameraLabel: 'H1 · SITL', principal: { subject: 'mds:fixture', role: 'viewer' } };
+  render(<AuthStatusMenu />);
+
+  expect(screen.getByText('MDS Viewer · Read-only')).toBeVisible();
+  expect(screen.getByText('H1 · SITL')).toBeVisible();
+  expect(screen.queryByText('mds:fixture')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Manage account/ })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'sign out' }));
+  expect(mockAuthSession.logout).toHaveBeenCalledTimes(1);
+});

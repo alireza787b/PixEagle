@@ -294,9 +294,13 @@ report_retained_listeners() {
         is_valid_port "$candidate" && mavsdk_port="$candidate"
     fi
 
-    local port pids
-    for port in "$dashboard_port" "$backend_port" "$websocket_port" \
-        "$mavlink2rest_port" "$mavsdk_port"; do
+    local port pids aircraft_role
+    local -a ports=("$dashboard_port" "$backend_port")
+    aircraft_role="$(python3 "$PIXEAGLE_DIR/src/classes/aircraft_role.py" 2>/dev/null || true)"
+    if [[ "$aircraft_role" != "camera_only" ]]; then
+        ports+=("$websocket_port" "$mavlink2rest_port" "$mavsdk_port")
+    fi
+    for port in "${ports[@]}"; do
         pids="$(lsof -nP -t -iTCP:"$port" -sTCP:LISTEN 2>/dev/null | sort -u || true)"
         [[ -z "$pids" ]] || echo -e "   ${DIM}Retained nonmatching listener(s) on port $port: ${pids//$'\n'/,}${NC}"
     done

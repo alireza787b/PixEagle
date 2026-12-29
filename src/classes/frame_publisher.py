@@ -260,15 +260,21 @@ class FramePublisher:
             self._prune_delivered_selection_frames(time.monotonic())
             return key in self._delivered_selection_frames
 
-    def delivery_variant(self, stamped: StampedFrame, scale: float) -> StampedFrame:
+    def delivery_variant(self, stamped: StampedFrame, scale: float, *, retain_selection=True,
+                         even_dimensions=False) -> StampedFrame:
         """Retain exact geometry for a negotiated, uniformly downscaled delivery."""
-        if scale >= 1.0:
+        if scale >= 1.0 and not even_dimensions:
             return stamped
-        if not 0.25 <= scale < 1.0:
+        if not scale >= 0.25:
             raise ValueError("Delivery scale must be between 0.25 and 1")
         height, width = stamped.frame.shape[:2]
+        scale = min(1.0, scale)
         size = (max(1, round(width * scale)), max(1, round(height * scale)))
-        key = (stamped.cache_identity, size)
+        if even_dimensions:
+            size = tuple(max(2, value - value % 2) for value in size)
+        if even_dimensions and size == (width, height):
+            return stamped
+        key = (stamped.cache_identity, size, retain_selection)
         with self._lock:
             cached = self._delivery_variants.get(key)
             if cached is not None:
@@ -276,7 +282,7 @@ class FramePublisher:
         pixels = cv2.resize(stamped.frame, size,
                             interpolation=cv2.INTER_AREA)
         pixels.setflags(write=False)
-        geometry = stamped.selection_geometry
+        geometry = stamped.selection_geometry if retain_selection else None
         with self._lock:
             if not self.is_current(stamped):
                 return stamped

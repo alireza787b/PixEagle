@@ -55,6 +55,12 @@ if [[ "$1" == "-h" ]] || [[ "$1" == "--help" ]]; then
     exit 0
 fi
 
+aircraft_role="$(python3 "$PIXEAGLE_DIR/src/classes/aircraft_role.py" --runtime-role)" || exit 1
+if [[ "$aircraft_role" != "standalone" ]]; then
+    echo "MAVLink2REST startup is unavailable in camera-only setup"
+    exit 1
+fi
+
 # Parse command-line arguments or use defaults
 MAVLINK_SOURCE="${1:-$DEFAULT_MAVLINK_SRC}"
 SERVER_BIND="${2:-$DEFAULT_SERVER_BIND}"
@@ -96,4 +102,5 @@ echo "━━━━━━━━━━━━━━━━━━━━━━━━�
 echo ""
 
 # Run mavlink2rest
-exec "$MAVLINK2REST_BIN" -c "$MAVLINK_SOURCE" -s "$SERVER_BIND"
+exec python3 "$PIXEAGLE_DIR/src/classes/aircraft_role.py" --exec-aircraft-service \
+    "$MAVLINK2REST_BIN" -c "$MAVLINK_SOURCE" -s "$SERVER_BIND"

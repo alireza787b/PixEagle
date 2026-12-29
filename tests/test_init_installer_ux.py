@@ -566,6 +566,37 @@ fi
     assert "Reset:     never performed" in result.stdout
 
 
+@pytest.mark.parametrize("input_mode", ["tty", "noninteractive"])
+def test_one_line_pending_companion_defers_browser_lab(tmp_path, input_mode):
+    checkout = tmp_path / "PixEagle"
+    role_tool = checkout / "src/classes/aircraft_role.py"
+    role_tool.parent.mkdir(parents=True)
+    role_tool.write_text(
+        'import sys\nassert sys.argv[1:] == ["--runtime-role"]\nprint("pending")\n',
+        encoding="utf-8",
+    )
+    result = _run_bash(
+        f'''
+source <(sed '$d' "{INSTALL_SCRIPT}")
+SETUP_RECONCILED=true
+GUIDED_INPUT_MODE={input_mode}
+PIXEAGLE_START_BROWSER_LAB=1
+PIXEAGLE_QUICK_DEMO_HOST=127.0.0.1
+prompt_browser_access_mode() {{ fail "Unexpected browser prompt"; }}
+run_guided_command() {{ fail "Unexpected browser startup"; }}
+start_browser_lab
+show_result
+''',
+        env={"PIXEAGLE_HOME": str(checkout)},
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Camera-only setup pending" in result.stdout
+    assert f"cd {checkout} && make init" in result.stdout
+    assert "PixEagle is ready" not in result.stdout
+    assert "make demo" not in result.stdout
+
+
 def test_one_line_browser_lab_defaults_to_detected_public_host_and_starts(tmp_path):
     secret_dir = tmp_path / "secrets"
     result = _run_bash(
@@ -597,7 +628,7 @@ printf 'STARTED=%s URL=%s\n' "$BROWSER_LAB_STARTED" "$BROWSER_LAB_URL"
     assert "STARTED=true URL=http://204.168.181.45:3040/" in result.stdout
 
 
-def test_one_line_handoff_explains_px4_router_outputs():
+def test_one_line_handoff_links_to_simulator_and_companion_setup():
     result = _run_bash(
         f'''
 source <(sed '$d' "{INSTALL_SCRIPT}")
@@ -610,7 +641,7 @@ show_result
     )
 
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "PX4: route MAVLink to 127.0.0.1:14540 and 127.0.0.1:14569" in result.stdout
+    assert "Simulator and companion setup: docs/INSTALLATION.md" in result.stdout
     assert "docs/drone-interface/04-infrastructure/port-configuration.md" in result.stdout
 
 
@@ -1311,38 +1342,10 @@ def test_bootstrap_bridges_owned_manual_runtime_from_older_updater():
     assert "PIXEAGLE_UPDATE_STOP_RUNTIME=1" in source
 
 
-def test_verified_nvm_staging_creates_explicit_nvm_dir(tmp_path: Path):
+def test_verified_nvm_staging_retries_a_failed_fetch(tmp_path: Path):
     fake_bin = tmp_path / "fake-bin"
     fake_bin.mkdir()
-    installer = tmp_path / "fake-nvm-installer.sh"
-    installer.write_text(
-        """#!/usr/bin/env bash
-set -euo pipefail
-[[ -d "$NVM_DIR" ]] || { printf 'missing NVM_DIR\\n' >&2; exit 66; }
-mkdir -p "$NVM_DIR/.git"
-printf '# staged nvm\\n' > "$NVM_DIR/nvm.sh"
-""",
-        encoding="utf-8",
-    )
-    installer.chmod(0o700)
-
-    fake_curl = fake_bin / "curl"
-    fake_curl.write_text(
-        """#!/usr/bin/env bash
-set -euo pipefail
-output=''
-while [[ $# -gt 0 ]]; do
-    if [[ "$1" == '--output' ]]; then
-        shift
-        output="$1"
-    fi
-    shift
-done
-cp -- "$FAKE_NVM_INSTALLER" "$output"
-""",
-        encoding="utf-8",
-    )
-    fake_curl.chmod(0o700)
+    fetches = tmp_path / "fetches"
 
     fake_sha = fake_bin / "sha256sum"
     fake_sha.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
@@ -1350,7 +1353,21 @@ cp -- "$FAKE_NVM_INSTALLER" "$output"
 
     fake_git = fake_bin / "git"
     fake_git.write_text(
-        f"#!/usr/bin/env bash\nprintf '%s\\n' '{NVM_COMMIT}'\n",
+        f"""#!/bin/sh
+case "$3" in
+    init) mkdir -p "$2/.git" ;;
+    fetch)
+        if [ ! -f "$NVM_TEST_FETCHES" ]; then
+            printf 'failed\n' > "$NVM_TEST_FETCHES"
+            exit 1
+        fi
+        printf 'retried\n' >> "$NVM_TEST_FETCHES" ;;
+    rev-parse) printf '%s\n' '{NVM_COMMIT}' ;;
+    checkout)
+        printf '# staged nvm\n' > "$2/nvm.sh"
+        printf '# staged installer\n' > "$2/install.sh" ;;
+esac
+""",
         encoding="utf-8",
     )
     fake_git.chmod(0o700)
@@ -1362,7 +1379,7 @@ cp -- "$FAKE_NVM_INSTALLER" "$output"
         {
             "HOME": str(home),
             "PATH": f"{fake_bin}{os.pathsep}{env['PATH']}",
-            "FAKE_NVM_INSTALLER": str(installer),
+            "NVM_TEST_FETCHES": str(fetches),
         }
     )
     result = _run_bash(
@@ -1378,6 +1395,7 @@ test -d "$NVM_DIR/.git"
 
     assert result.returncode == 0, result.stdout + result.stderr
     assert (home / ".nvm" / "nvm.sh").is_file()
+    assert fetches.read_text(encoding="utf-8").splitlines() == ["failed", "retried"]
     assert not list(home.glob(".pixeagle-nvm-install.*"))
 
 
@@ -1591,7 +1609,8 @@ def test_node_runtime_contract_is_shared_by_setup_ci_and_dashboard():
     assert '"node": "24.x"' in package
     assert 'NODE_VERSION_FILE="$PIXEAGLE_DIR/.nvmrc"' in initializer
     assert 'NODE_VERSION_FILE="$PIXEAGLE_DIR/.nvmrc"' in component
-    assert tests_workflow.count("node-version-file: '.nvmrc'") == 2
+    assert "node-version-file: '.nvmrc'" in tests_workflow
+    assert "node-version-file: 'PixEagle preview/.nvmrc'" in tests_workflow
     assert browser_workflow.count("node-version-file: '.nvmrc'") == 1
     assert "node-version: '20'" not in workflows
 

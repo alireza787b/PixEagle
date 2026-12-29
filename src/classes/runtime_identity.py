@@ -5,8 +5,10 @@ import os
 from pathlib import Path
 import uuid
 
+from classes.aircraft_role import camera_instance_id, camera_only
+
 RUNTIME_ID = str(uuid.uuid4())
-_configured_instance = os.environ.get("PIXEAGLE_INSTANCE_ID", "").strip()
+_configured_instance = camera_instance_id() if camera_only() else os.environ.get("PIXEAGLE_INSTANCE_ID", "").strip()
 INSTANCE_ID = _configured_instance or hashlib.sha256(
     str(Path(__file__).resolve().parents[2]).encode("utf-8")
 ).hexdigest()

@@ -1089,9 +1089,15 @@ get_service_status() {
     if [ -n "$active_runtime_mode" ]; then
         check_component_health "Dashboard" "$dashboard_port" "$active_runtime_mode" "$active_run_id"
         check_component_health "Backend API" "$backend_port" "$active_runtime_mode" "$active_run_id"
-        check_component_health "MAVLink2REST" "$mavlink2rest_port" "$active_runtime_mode" "$active_run_id"
-        check_component_health "Legacy telemetry WebSocket" "$websocket_port" \
-            "$active_runtime_mode" "$active_run_id" optional
+        local aircraft_role
+        aircraft_role="$(python3 "$USER_PIXEAGLE_DIR/src/classes/aircraft_role.py" 2>/dev/null || true)"
+        if [[ "$aircraft_role" == "camera_only" ]]; then
+            print_status "note" "Aircraft access disabled by camera-only setup"
+        else
+            check_component_health "MAVLink2REST" "$mavlink2rest_port" "$active_runtime_mode" "$active_run_id"
+            check_component_health "Legacy telemetry WebSocket" "$websocket_port" \
+                "$active_runtime_mode" "$active_run_id" optional
+        fi
     else
         print_status "warning" "No owned runtime contract is active; port ownership not attributed"
     fi

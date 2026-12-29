@@ -50,7 +50,7 @@ session's telemetry or reconnect its lost command link.
 | --- | --- |
 | `contract_version` | String `"1"`; reject incompatible versions. |
 | `backend_version` | PixEagle application version. |
-| `instance_id`, `instance_id_source` | Configured `PIXEAGLE_INSTANCE_ID`, or a SHA-256 identifier of the resolved installation path with source `local_path`. |
+| `instance_id`, `instance_id_source` | Source `configured` identifies the standalone environment value or a camera-only setup ID. Source `local_path` identifies the resolved installation path by SHA-256. |
 | `runtime_id` | Opaque process-lifetime UUID; changes on backend restart. |
 | `capabilities` | Includes `integration.context.v1`. |
 | `command` | Observed MAVSDK identity, connected state, opaque string connection generation. |
@@ -60,8 +60,15 @@ session's telemetry or reconnect its lost command link.
 | `permissions` | Current principal kind and exact granted scope names. |
 | `readiness` | Connection readiness and a conservative `following_allowed:false` summary. Slice 4a clients read the separate [native following resource](native-following-operations.md) for current profile, target and Offboard readiness; the context read does not wait for model or target operations. |
 
-Set a unique stable `PIXEAGLE_INSTANCE_ID` for each deployment. The local-path
-fallback identifies a local installation only; it is **not globally unique**,
+For standalone deployments, set a unique stable `PIXEAGLE_INSTANCE_ID`.
+[Camera-only setup](../setup/setup-profiles.md#use-pixeagle-as-a-camera-on-an-mds-companion)
+uses its own protected ID and ignores that environment variable. The context
+includes `camera.instance_id.v1` only when the active camera-only role and
+the runtime’s instance ID match both protected records. If the ID is missing
+or invalid at camera-only startup, the runtime uses `local_path`
+without this capability. The capability grants no access or aircraft association.
+
+The local-path fallback identifies a local installation only. It is **not globally unique**,
 does not authenticate a remote host, and may collide across machines using the
 same path. Duplicates must block association until explicitly configured.
 TLS validation and the existing authentication boundary remain responsible

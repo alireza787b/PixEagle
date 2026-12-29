@@ -47,6 +47,7 @@ import FiberManualRecordIcon from '@mui/icons-material/FiberManualRecord';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import Switch from '@mui/material/Switch';
 
+import { useAuthSession } from '../context/AuthSessionContext';
 import { useRecording, useRecordingsList } from '../hooks/useRecording';
 import { endpoints } from '../services/apiEndpoints';
 import { apiFetch, apiFetchBlob, downloadApiBlob } from '../services/apiClient';
@@ -105,6 +106,8 @@ const parseTimestamp = (isoStr) => {
 };
 
 const RecordingsPage = () => {
+  const { hasScope } = useAuthSession();
+  const canRecord = hasScope('recordings:write');
   const {
     recordingStatus,
     storageStatus,
@@ -310,31 +313,39 @@ const RecordingsPage = () => {
                 </Typography>
               </Box>
 
-              <FormControlLabel
-                control={
-                  <Switch
-                    size="small"
-                    checked={recordingStatus?.include_osd !== false}
-                    onChange={async (e) => {
-                      try {
-                        await apiFetch(endpoints.recordingIncludeOsd(e.target.checked), { method: 'POST' });
-                      } catch (err) {
-                        console.error('Failed to toggle OSD recording:', err);
-                      }
-                    }}
-                    disabled={isRecording || recordingUnavailable}
+              {canRecord ? (
+                <>
+                  <FormControlLabel
+                    control={
+                      <Switch
+                        size="small"
+                        checked={recordingStatus?.include_osd !== false}
+                        onChange={async (e) => {
+                          try {
+                            await apiFetch(endpoints.recordingIncludeOsd(e.target.checked), { method: 'POST' });
+                          } catch (err) {
+                            console.error('Failed to toggle OSD recording:', err);
+                          }
+                        }}
+                        disabled={isRecording || recordingUnavailable}
+                      />
+                    }
+                    label={
+                      <Typography variant="body2">
+                        Include OSD in recordings
+                      </Typography>
+                    }
+                    sx={{ ml: 0, '& .MuiSwitch-root': { mr: 1 } }}
                   />
-                }
-                label={
-                  <Typography variant="body2">
-                    Include OSD in recordings
+                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block', ml: 5.5, mt: -0.5 }}>
+                    Burn mavlink data, battery, GPS overlays into video
                   </Typography>
-                }
-                sx={{ ml: 0, '& .MuiSwitch-root': { mr: 1 } }}
-              />
-              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', ml: 5.5, mt: -0.5 }}>
-                Burn mavlink data, battery, GPS overlays into video
-              </Typography>
+                </>
+              ) : (
+                <Typography variant="body2">
+                  Recording OSD: {recordingStatus ? (recordingStatus.include_osd !== false ? 'On' : 'Off') : '--'}
+                </Typography>
+              )}
 
               <Box sx={{ mt: 2 }}>
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
@@ -406,7 +417,8 @@ const RecordingsPage = () => {
                 <Typography color="text.secondary">
                   {recordingUnavailable
                     ? recordingUnavailableDetail
-                    : 'No recordings yet. Press R or use the dashboard controls to start recording.'}
+                    : canRecord ? 'No recordings yet. Press R or use the dashboard controls to start recording.'
+                      : 'No recordings yet.'}
                 </Typography>
               </Box>
             ) : (
@@ -465,7 +477,7 @@ const RecordingsPage = () => {
                                   <DownloadIcon sx={{ fontSize: 18 }} />
                                 </IconButton>
                               </Tooltip>
-                              <Tooltip title="Delete">
+                              {canRecord && <Tooltip title="Delete">
                                 <IconButton
                                   size="small"
                                   color="error"
@@ -473,7 +485,7 @@ const RecordingsPage = () => {
                                 >
                                   <DeleteIcon sx={{ fontSize: 18 }} />
                                 </IconButton>
-                              </Tooltip>
+                              </Tooltip>}
                             </Box>
                           </TableCell>
                         </TableRow>
@@ -503,7 +515,7 @@ const RecordingsPage = () => {
 
       {/* Delete Confirmation Dialog */}
       <Dialog
-        open={deleteDialog.open}
+        open={canRecord && deleteDialog.open}
         onClose={() => setDeleteDialog({ open: false, filename: null })}
         maxWidth="xs"
         fullWidth

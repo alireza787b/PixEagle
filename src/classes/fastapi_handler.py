@@ -3,10 +3,10 @@
 from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect, status
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
 import asyncio
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 import cv2
 import numpy as np
 import logging
@@ -14,9 +14,14 @@ import time
 import hashlib
 from typing import Any, Dict, Literal, Optional, Set, Tuple, List
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from functools import partial
 import json
 from classes.parameters import Parameters
+from classes.mds_camera_integration import CameraConsentRequest, CameraIntegration, CameraRemovalRequest, jpeg_video_identity
+from classes.mds_camera_local import CameraLocalError, serve as serve_camera_pairing
+from classes.camera_sign_in import CameraSignIn
+from classes import api_v1_camera_sign_in
 from classes.config_service import ConfigService
 import uvicorn
 from classes.webrtc_manager import WebRTCManager
@@ -159,6 +164,7 @@ from classes.api_legacy_media_routes import (
     get_streaming_stats as dispatch_get_streaming_stats,
     get_streaming_status as dispatch_get_streaming_status,
     get_video_health as dispatch_get_video_health,
+    receive_preview_message,
     reconnect_video as dispatch_reconnect_video,
     video_feed as dispatch_video_feed,
     video_feed_websocket_optimized as dispatch_video_feed_websocket_optimized,
@@ -281,7 +287,7 @@ from classes.api_v1_paths import (
 from classes import api_v1_software_update
 from classes.api_v1_contracts import APISoftwareUpdateRequest, APISoftwareUpdateResponse, APISoftwareUpdateJob
 from classes.api_v1_contracts import (
-    APIIntegrationContextResponse,
+    APIIntegrationContextResponse, CameraContextResponse, CameraConsentDecision, CameraConsentStatus,
     APINativeTargetState,
     APINativeFollowingStatus,
     APINativeFollowStartRequest,
@@ -350,7 +356,7 @@ from classes.api_v1_contracts import (
     APISystemRuntimeMetadata,
     APISystemUpdateStatus,
     APIStreamingConfigSummary,
-    APIStreamingClientConfigResponse,
+    StreamingClientConfigResponse,
     APIStreamingClientIceServer,
     APIStreamingClientTransports,
     APIStreamingFrameHealth,
@@ -585,6 +591,10 @@ class FastAPIHandler:
         # Fail-closed process exposure policy shared by HTTP and WebSockets
         self.exposure_policy = resolve_api_exposure_policy_from_parameters(Parameters)
         self.api_auth_runtime = resolve_api_auth_runtime_from_parameters(Parameters)
+        camera = CameraIntegration.from_runtime(app_controller, self.exposure_policy, self.api_auth_runtime)
+        if camera is not None:
+            self.api_auth_runtime = replace(self.api_auth_runtime, camera_preview=camera)
+        self.camera_sign_in = CameraSignIn.from_runtime(camera, self.api_auth_runtime)
         self.security_audit_logger = resolve_api_security_audit_logger_from_parameters(Parameters)
 
         # Rate limiter for config write endpoints (10 requests per minute)
@@ -791,12 +801,15 @@ class FastAPIHandler:
     async def _enforce_http_browser_origin(self, request: Request, call_next):
         """Reject untrusted Host/Origin requests before CORS or route execution."""
         request_path = str(getattr(getattr(request, "url", None), "path", ""))
-        if not is_http_browser_request_allowed(
-            host=request.headers.get("host"),
-            origin=request.headers.get("origin"),
-            sec_fetch_site=request.headers.get("sec-fetch-site"),
-            policy=self.exposure_policy,
-        ):
+        sign_in = getattr(self, "camera_sign_in", None)
+        if sign_in is not None and request_path in api_v1_camera_sign_in.SIGN_IN_PATHS:
+            allowed = await asyncio.to_thread(api_v1_camera_sign_in.browser_origin_allowed, sign_in, request, request_path)
+        else:
+            allowed = is_http_browser_request_allowed(
+                host=request.headers.get("host"), origin=request.headers.get("origin"),
+                sec_fetch_site=request.headers.get("sec-fetch-site"), policy=self.exposure_policy,
+            )
+        if not allowed:
             self._record_security_audit_event(
                 event_type="api.http.origin",
                 outcome="denied",
@@ -827,7 +840,11 @@ class FastAPIHandler:
             )
 
         response = await call_next(request)
-        response.headers["Content-Security-Policy"] = "frame-ancestors 'none'"
+        if request_path in api_v1_camera_sign_in.SIGN_IN_PATHS:
+            response.headers.setdefault("Content-Security-Policy", "frame-ancestors 'none'")
+            response.headers["Cache-Control"] = "no-store"
+        else:
+            response.headers["Content-Security-Policy"] = "frame-ancestors 'none'"
         response.headers["Cross-Origin-Resource-Policy"] = "same-site"
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["X-Content-Type-Options"] = "nosniff"
@@ -847,6 +864,7 @@ class FastAPIHandler:
                 host_header=request.headers.get("host"),
                 exposure_policy=self.exposure_policy,
                 query_params=request.query_params,
+                query_string=getattr(request.url, "query", ""),
             )
             if not self._record_http_auth_audit(request, auth_result):
                 return self._security_audit_unavailable_response(request_path)
@@ -1027,11 +1045,18 @@ class FastAPIHandler:
         self.app.get("/api/system/config")(self.get_frontend_config)
 
     def _media_principal_is_active(self, principal: Optional[APIPrincipal]) -> bool:
-        """Return whether a long-lived media client's browser session is active."""
-        if principal is None or principal.kind != APIPrincipalKind.SESSION:
+        """Check either revocable credential type used by long-lived media."""
+        if principal is None:
             return True
         runtime = getattr(self, "api_auth_runtime", None)
-        return bool(runtime and runtime.principal_session_is_active(principal))
+        if principal.kind == APIPrincipalKind.CAMERA_PREVIEW:
+            integration = getattr(runtime, "camera_preview", None)
+            return integration is not None and integration.media_generation_is_active(
+                principal.credential_id, principal.subject,
+            )
+        if principal.kind == APIPrincipalKind.SESSION:
+            return bool(runtime and runtime.principal_session_is_active(principal))
+        return True
 
     def _record_media_session_revoked(
         self,
@@ -1040,12 +1065,13 @@ class FastAPIHandler:
         transport: str,
         path: str,
     ) -> None:
-        if principal is None or principal.kind != APIPrincipalKind.SESSION:
+        if principal is None or principal.kind not in (APIPrincipalKind.SESSION, APIPrincipalKind.CAMERA_PREVIEW):
             return
         self._record_security_audit_event(
             event_type="api.media.session",
             outcome="denied",
-            reason="session_expired_or_revoked",
+            reason="camera_preview_expired_or_revoked" if principal.kind == APIPrincipalKind.CAMERA_PREVIEW
+            else "session_expired_or_revoked",
             transport=transport,
             method="GET" if transport == "http" else "WEBSOCKET",
             path=path,
@@ -1117,7 +1143,7 @@ class FastAPIHandler:
 
         try:
             release_selection = getattr(self.frame_publisher, "unpin_selection_client", None)
-            if release_selection is not None:
+            if release_selection is not None and client.preview_source is None:
                 release_selection(client_id)
             self.frame_publisher.unregister_client()
         except Exception as exc:
@@ -1151,6 +1177,14 @@ class FastAPIHandler:
 
     async def _ws_send_frames(self, websocket: WebSocket, client: ClientConnection):
         """Send the newest frame without building a reliable-transport backlog."""
+        preview = client.preview_source is not None
+        if preview:
+            try:
+                await asyncio.wait_for(client.frame_ack_event.wait(), timeout=client.frame_ack_timeout_seconds)
+            except asyncio.TimeoutError:
+                await self._close_video_socket(websocket, code=1008, reason="Camera preview negotiation is required")
+                return
+            client.frame_ack_event.clear()
         next_send_at = time.monotonic()
         last_frame_id = None
         if Parameters.ENABLE_ADAPTIVE_QUALITY:
@@ -1161,7 +1195,7 @@ class FastAPIHandler:
                 client.delivery_scale = policy["resolution_scale"]
         consecutive_errors = 0
 
-        while not self.is_shutting_down:
+        while not self.is_shutting_down and not client.preview_closed:
             while (
                 client.latest_frame_ack_enabled
                 and client.frame_in_flight_id is not None
@@ -1189,6 +1223,10 @@ class FastAPIHandler:
             if stamped is None:
                 await asyncio.sleep(0.01)
                 continue
+            if preview and (not isinstance(stamped, StampedFrame) or stamped.capture.state != "fresh"
+                            or stamped.capture.capture_id is None or stamped.capture.captured_at is None):
+                await asyncio.sleep(0.01)
+                continue
 
             # Skip identical frames
             source_key = getattr(stamped, "cache_identity", stamped.frame_id)
@@ -1199,14 +1237,15 @@ class FastAPIHandler:
 
             if isinstance(stamped, StampedFrame) and client.adaptive_dimensions:
                 loop = asyncio.get_running_loop()
+                resize = self.frame_publisher.delivery_variant
+                if preview:
+                    resize = partial(resize, retain_selection=False)
                 stamped = await loop.run_in_executor(
-                    self.stream_optimizer.encoder_pool, self.frame_publisher.delivery_variant,
-                    stamped, client.delivery_scale)
+                    self.stream_optimizer.encoder_pool, resize, stamped, client.delivery_scale)
                 frame_key = stamped.cache_identity
 
-            selection_pinned = (
-                self.frame_publisher.pin_selection_delivery(stamped, client.id)
-                if isinstance(stamped, StampedFrame) else True
+            selection_pinned = not preview and (
+                not isinstance(stamped, StampedFrame) or self.frame_publisher.pin_selection_delivery(stamped, client.id)
             )
             pair_started = False
             try:
@@ -1294,11 +1333,18 @@ class FastAPIHandler:
     async def _ws_send_frame_pair(self, websocket, client, message, frame_bytes, *,
                                   stamped=None, selection_pinned=True):
         async with client.send_lock:
+            if client.preview_closed:
+                return False
             if isinstance(stamped, StampedFrame):
                 if not self.frame_publisher.is_current(stamped):
                     return False
-                message["provenance"] = stamped.provenance()
-                if selection_pinned and stamped.selection_geometry is not None:
+                provenance = stamped.provenance()
+                if client.preview_source is not None and any(
+                    provenance[field] != expected for field, expected in client.preview_source.model_dump().items()
+                ):
+                    return False
+                message["provenance"] = provenance
+                if client.preview_source is None and selection_pinned and stamped.selection_geometry is not None:
                     message["selection_geometry"] = dict(stamped.selection_geometry)
                 message["frame_age_ms"] = round(message["provenance"]["publication_age_ms"], 1)
             if client.latest_frame_ack_enabled and client.delivery_token is not None:
@@ -1360,9 +1406,17 @@ class FastAPIHandler:
 
     async def _ws_receive_messages(self, websocket: WebSocket, client: ClientConnection):
         """Handle incoming WebSocket messages."""
+        preview = client.preview_source is not None
         try:
             while not self.is_shutting_down:
-                message = await websocket.receive_json()
+                if preview:
+                    message = await receive_preview_message(websocket, client)
+                    if message is None:
+                        client.preview_closed = True
+                        await self._close_video_socket(websocket, code=1008, reason="Invalid camera preview message")
+                        return
+                else:
+                    message = await websocket.receive_json()
                 received_at = time.monotonic()
 
                 msg_type = message.get('type')
@@ -1374,6 +1428,8 @@ class FastAPIHandler:
                     )
                     if client.latest_frame_ack_enabled:
                         client.accept_delivery_token(message.get("delivery_token"))
+                        if preview:
+                            client.frame_ack_event.set()
                     else:
                         client.delivery_token = None
                         client.frame_in_flight_id = None
@@ -1431,13 +1487,17 @@ class FastAPIHandler:
         websocket: WebSocket,
         client: ClientConnection,
     ) -> None:
-        """Close a media WebSocket after browser-session logout or expiry."""
+        """Close a media WebSocket after its session or camera authority ends."""
         principal = client.principal
-        if principal is None or principal.kind != APIPrincipalKind.SESSION:
+        if principal is None or principal.kind not in (APIPrincipalKind.SESSION, APIPrincipalKind.CAMERA_PREVIEW):
             await asyncio.Future()
             return
+        preview = principal.kind == APIPrincipalKind.CAMERA_PREVIEW
         while not self.is_shutting_down:
-            if not self._media_principal_is_active(principal):
+            active = (await asyncio.to_thread(self._media_principal_is_active, principal) if preview
+                      else self._media_principal_is_active(principal))
+            if not active:
+                client.preview_closed = preview
                 self._record_media_session_revoked(
                     principal=principal,
                     transport="websocket",
@@ -1445,9 +1505,18 @@ class FastAPIHandler:
                 )
                 await websocket.close(
                     code=1008,
-                    reason="Browser session expired or revoked",
+                    reason="Camera access expired or was revoked" if preview else "Browser session expired or revoked",
                 )
                 return
+            if preview:
+                try:
+                    current_source = jpeg_video_identity(self.frame_publisher, prefer_osd=Parameters.STREAM_PROCESSED_OSD)
+                except ValueError:
+                    current_source = None
+                if current_source != client.preview_source or not getattr(Parameters, "ENABLE_STREAMING", True):
+                    client.preview_closed = True
+                    await self._close_video_socket(websocket, code=1008, reason="Camera source changed")
+                    return
             await asyncio.sleep(0.25)
 
     async def _heartbeat_task(self):
@@ -2037,6 +2106,56 @@ class FastAPIHandler:
         from classes.api_v1_integration import integration_context
         return await integration_context(self, http_request)
 
+    def _camera_consent(self, request: Request):
+        camera = self.api_auth_runtime.camera_preview
+        principal = getattr(request.state, "api_principal", APIPrincipal.anonymous())
+        if (principal.kind != APIPrincipalKind.SESSION or principal.role != "admin"
+                or not self.api_auth_runtime.principal_session_is_active(principal)):
+            raise HTTPException(403, "Use a PixEagle administrator session to approve the camera.")
+        if camera is not None and request.headers.get("host") != camera.authority:
+            raise HTTPException(403, "Open the verified camera address to approve the station.")
+        return camera, principal
+
+    def get_camera_pairing(self, request: Request, response: Response):
+        camera, _ = self._camera_consent(request)
+        response.headers["Cache-Control"] = "no-store"
+        try:
+            pending = camera.store.pending_consent() if camera else None
+            if pending is not None:
+                camera.require_current_consent(pending)
+            approved = camera.store.approval_review() if camera and pending is None else None
+            if approved is not None:
+                camera.require_local_approval(approved)
+            return {"pending": pending, "approved": approved}
+        except (OSError, ValueError):
+            raise HTTPException(503, "Camera approval needs local setup review.") from None
+
+    def decide_camera_pairing(self, data: CameraConsentRequest, request: Request, response: Response):
+        camera, principal = self._camera_consent(request)
+        if camera is None:
+            raise HTTPException(409, "Camera-only setup and secure browser access are required.")
+        if request.headers.get("origin") != camera.origin:
+            raise HTTPException(403, "Open the verified camera address to approve the station.")
+        response.headers["Cache-Control"] = "no-store"
+        try:
+            if isinstance(data, CameraRemovalRequest):
+                camera.require_local_approval(data.remove)
+                return camera.store.remove_approval(data.remove)
+            pending = camera.store.pending_consent()
+            if pending is None or pending["operation_id"] != str(data.operation_id):
+                raise ValueError("The camera proposal has changed")
+            camera.require_current_consent(pending)
+            result = camera.store.approve(data.operation_id, administrator=principal.subject, accept=data.accept,
+                                         sign_in=data.sign_in)
+        except (OSError, ValueError):
+            raise HTTPException(409, "Camera access changed. Check the current approval again.") from None
+        return result
+
+    camera_sign_in_capability = api_v1_camera_sign_in.camera_sign_in_capability
+    begin_camera_sign_in = api_v1_camera_sign_in.begin_camera_sign_in
+    camera_sign_in_callback = api_v1_camera_sign_in.camera_sign_in_callback
+    finish_camera_sign_in = api_v1_camera_sign_in.finish_camera_sign_in
+
     async def get_native_following(self, http_request: Request,
                                    control_contract_version: int = Query(default=1, ge=1, le=2)):
         from classes.api_v1_native_following import get_native_following
@@ -2120,7 +2239,22 @@ class FastAPIHandler:
             )
         except Exception:
             self.logger.exception("Could not acknowledge software update readiness")
-        yield
+        camera = self.api_auth_runtime.camera_preview
+        if camera is None:
+            yield
+            return
+
+        async def local_camera_request(request):
+            return await asyncio.to_thread(camera.local_request, request)
+
+        async with AsyncExitStack() as owners:
+            if self.camera_sign_in is not None:
+                await owners.enter_async_context(self.camera_sign_in.serve())
+            try:
+                await owners.enter_async_context(serve_camera_pairing(local_camera_request))
+            except CameraLocalError:
+                self.logger.warning("Local camera pairing is unavailable.")
+            yield
 
     async def get_software_update(self, http_request: Request, refresh: bool = False):
         return await asyncio.to_thread(api_v1_software_update.status_snapshot, self, http_request, refresh)
@@ -2192,8 +2326,8 @@ class FastAPIHandler:
     async def get_streaming_media_health(self):
         return await dispatch_get_streaming_media_health(self)
 
-    async def get_streaming_client_config(self):
-        return await dispatch_get_streaming_client_config(self)
+    async def get_streaming_client_config(self, http_request: Request):
+        return await dispatch_get_streaming_client_config(self, http_request)
 
     async def get_tracking_runtime_status(self):
         return await dispatch_get_tracking_runtime_status(self)

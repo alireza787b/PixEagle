@@ -145,6 +145,7 @@ MAVSDK_SERVER_ADDRESS="127.0.0.1"
 MAVSDK_SERVER_PORT="50051"
 PX4_SYSTEM_ADDRESS="udpin://127.0.0.1:14540"
 EXTERNAL_MAVSDK_SERVER="true"
+AIRCRAFT_ROLE="standalone"
 BACKEND_HOST="127.0.0.1"
 API_EXPOSURE_MODE="local_only"
 API_AUTH_MODE="local_compat"
@@ -671,7 +672,9 @@ cleanup_previous_sessions() {
 
     if [[ "$RUN_MAIN_APP" == "true" ]]; then
         check_and_kill_port "$BACKEND_PORT" "Backend" "$previous_run_id" || blocked_ports=true
-        check_and_kill_port "$WEBSOCKET_PORT" "Legacy telemetry WebSocket" "$previous_run_id" || blocked_ports=true
+        if [[ "$AIRCRAFT_ROLE" != "camera_only" ]]; then
+            check_and_kill_port "$WEBSOCKET_PORT" "Legacy telemetry WebSocket" "$previous_run_id" || blocked_ports=true
+        fi
     fi
 
     if [[ "$RUN_DASHBOARD" == "true" ]]; then
@@ -691,6 +694,22 @@ cleanup_previous_sessions() {
 # ============================================================================
 # Step 2: Load Configuration
 # ============================================================================
+resolve_aircraft_role() {
+    AIRCRAFT_ROLE="$(python3 "$PIXEAGLE_DIR/src/classes/aircraft_role.py" --runtime-role)" || return 1
+    case "$AIRCRAFT_ROLE" in
+        standalone) ;;
+        camera_only)
+            RUN_MAVSDK_SERVER=false
+            RUN_MAVLINK2REST=false
+            ;;
+        pending)
+            log_error "Complete PixEagle camera-only setup for the existing MDS companion"
+            return 1
+            ;;
+        *) return 1 ;;
+    esac
+}
+
 load_configuration() {
     runtime_log_step 2 "Loading configuration"
 
@@ -708,15 +727,15 @@ load_configuration() {
         log_error "Streaming.HTTP_STREAM_PORT must be an integer from 1 to 65535"
         exit 1
     fi
-    if ! is_valid_port "$WEBSOCKET_PORT"; then
+    if [[ "$AIRCRAFT_ROLE" != "camera_only" ]] && ! is_valid_port "$WEBSOCKET_PORT"; then
         log_error "Telemetry.WEBSOCK_PORT must be an integer from 1 to 65535"
         exit 1
     fi
-    if ! is_valid_port "$MAVSDK_SERVER_PORT"; then
+    if [[ "$AIRCRAFT_ROLE" != "camera_only" ]] && ! is_valid_port "$MAVSDK_SERVER_PORT"; then
         log_error "PX4.MAVSDK_SERVER_PORT must be an integer from 1 to 65535"
         exit 1
     fi
-    if [[ "$EXTERNAL_MAVSDK_SERVER" != "true" ]]; then
+    if [[ "$AIRCRAFT_ROLE" == "camera_only" || "$EXTERNAL_MAVSDK_SERVER" != "true" ]]; then
         RUN_MAVSDK_SERVER=false
     elif ! is_loopback_host "$MAVSDK_SERVER_ADDRESS"; then
         RUN_MAVSDK_SERVER=false
@@ -737,7 +756,7 @@ load_configuration() {
     # Display URLs only for navigable hosts; wildcard listeners are binds.
     if [[ "$RUN_MAVLINK2REST" == "true" ]]; then
         runtime_log_info "MAVLink2REST: http://localhost:${MAVLINK2REST_PORT} (local-only by default)"
-    else
+    elif [[ "$AIRCRAFT_ROLE" != "camera_only" ]]; then
         runtime_log_info "MAVLink2REST: unavailable/disabled (telemetry features degraded)"
     fi
     if is_wildcard_bind_host "$BACKEND_HOST"; then
@@ -1235,7 +1254,9 @@ show_final_summary() {
     else
         echo -e "      Backend URL:    ${CYAN}http://${BACKEND_HOST}:${BACKEND_PORT}${NC} ${DIM}(${API_EXPOSURE_MODE})${NC}"
     fi
-    echo -e "      MAVLink2REST:  ${CYAN}http://localhost:${MAVLINK2REST_PORT}${NC} ${DIM}(local-only default)${NC}"
+    if [[ "$AIRCRAFT_ROLE" != "camera_only" ]]; then
+        echo -e "      MAVLink2REST:  ${CYAN}http://localhost:${MAVLINK2REST_PORT}${NC} ${DIM}(local-only default)${NC}"
+    fi
     echo -e "      Runtime logs:  ${CYAN}${PIXEAGLE_RUNTIME_LOG_DIR}/${PIXEAGLE_RUN_ID}${NC}"
     echo ""
     echo -e "   ${BOLD}Tmux Keyboard Shortcuts:${NC}"
@@ -1316,6 +1337,11 @@ main_startup() {
     # Display banner
     display_startup_banner
 
+    if ! resolve_aircraft_role; then
+        log_error "Could not read the PixEagle aircraft assignment"
+        return 1
+    fi
+
     # Execute startup sequence
     preflight_checks
     load_configuration
@@ -1355,6 +1381,7 @@ launch_runtime() {
         env \
             PIXEAGLE_LAUNCH_RUNTIME_MODE="$PIXEAGLE_RUNTIME_MODE" \
             PIXEAGLE_LAUNCH_RUN_ID="$PIXEAGLE_RUN_ID" \
+            python3 "$PIXEAGLE_DIR/src/classes/aircraft_role.py" --locked-start \
             bash "$SCRIPTS_DIR/run.sh" --internal-lifecycle-start "$@"; then
         log_error "Runtime startup transaction failed"
         return 1

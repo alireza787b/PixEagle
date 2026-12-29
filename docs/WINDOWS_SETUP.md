@@ -4,9 +4,12 @@ Native Windows is an opt-in preview, not a maintained PixEagle release target.
 Use WSL 2 or a maintained Debian-family Linux host for normal installation,
 companion-computer work, and any workflow beyond the local lab described here.
 
-Native Windows CI passed for the bounded preview on exact candidate
-`c4b2c319`; a clean-host Windows 11 operator walkthrough is still pending.
-The commands below are not evidence of PX4, SITL, HIL, or field readiness.
+Native CI exercises the Core preview on Windows Server 2022 with CPython
+3.12 and Node 24. It runs `install.ps1` in the checked-out source, repeats
+`init.bat` to verify reuse and credential preservation, and tests the runtime
+lifecycle and all three local media transports. A fresh Windows 11 run of the
+public one-liner and browser UI remains an acceptance step.
+[Windows CI evidence](https://github.com/alireza787b/PixEagle/actions/runs/52047260333/job/160929700809)
 
 ## Candidate Scope
 
@@ -20,7 +23,7 @@ The commands below are not evidence of PX4, SITL, HIL, or field readiness.
 | Tracking | Classic CSRT and KCF |
 | Network | Dashboard and backend on loopback only |
 | Login | Browser-session account selected during setup; Enter keeps `admin/admin` |
-| Media | HTTP JPEG, WebSocket JPEG, and WebRTC signaling/transport; native CI passed, operator evidence pending |
+| Media | HTTP JPEG, WebSocket JPEG, and WebRTC; CI decoded frames with Python clients |
 | Lifecycle | Per-checkout process receipt with exact PID/create-time identity, readiness checks, and owned stop/restart |
 
 The Core backend remains available when model management is unavailable.
@@ -36,6 +39,7 @@ The preview does not support or validate:
 - Windows services, boot auto-start, or background deployment management;
 - Windows ARM64;
 - USB, CSI, RTSP, gimbal, or other camera hardware;
+- the [Linux camera-only role and MDS pairing](setup/setup-profiles.md#camera-only-operation);
 - LAN or public exposure, TLS termination, firewall automation, or remote
   browsers;
 - PX4, SIH/SITL, X-Plane, Offboard, HIL, vehicle response, field use, or
@@ -43,6 +47,7 @@ The preview does not support or validate:
 
 The separate [Windows/X-Plane SITL disposition](WINDOWS_SITL_XPLANE.md)
 records that simulation path. It is not part of this preview.
+For the Linux-based simulator setup on Windows, see [simulation host setup](INSTALLATION.md#choose-a-host-for-px4-simulation).
 
 ## Prerequisites
 
@@ -192,14 +197,16 @@ WebSocket JPEG, and WebRTC signaling/media transport.
 
 Do not interpret endpoint readiness as decoded-frame evidence. Exact native
 run [`30445705976`](https://github.com/alireza787b/PixEagle/actions/runs/30445705976)
-decoded all three transports before and after restart; a clean Windows 11
-operator run is still required. WebRTC on another device, firewall traversal,
-NAT/TURN, HTTPS/WSS, and public access are outside this preview.
+decoded all three transports before and after restart with Python clients.
+A clean Windows 11 browser walkthrough remains an acceptance check. WebRTC on
+another device, firewall traversal, NAT/TURN, HTTPS/WSS, and public access are
+outside this preview.
 
 ## Acceptance Required
 
-Native CI covers gates 1-4 on CPython 3.12 and Node 24. Native Windows remains
-a preview until gate 5 also passes on a clean Windows 11 host:
+The hosted job covers the existing-checkout setup, reuse, lifecycle, and
+Python-client media checks. Qualify the supported preview with the following
+checks on Windows 11:
 
 1. Windows 11 x64 Core setup with CPython 3.11 or 3.12 and Node 24.
 2. Repeated setup proving safe reuse of matching dependency/build contracts
@@ -207,8 +214,9 @@ a preview until gate 5 also passes on a clean Windows 11 host:
 3. Start, status, restart, stop, stale-receipt, and unrelated-port ownership
    tests.
 4. Dashboard/backend readiness and decoded local HTTP JPEG, WebSocket JPEG,
-   and WebRTC browser evidence.
-5. A clean-host operator walkthrough with logs and exact versions.
+   and WebRTC media.
+5. A clean-host run of the public PowerShell bootstrap and an interactive
+   browser walkthrough with screenshots, logs and exact versions.
 
 Passing these gates would establish only the stated Core local-lab scope.
 Every unsupported capability above needs its own design and evidence before it

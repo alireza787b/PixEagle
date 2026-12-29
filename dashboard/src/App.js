@@ -14,7 +14,7 @@ import ModelsPage from './pages/ModelsPage';
 import LogsPage from './pages/LogsPage';
 import ValidationPage from './pages/ValidationPage';
 import { ThemeProvider, ThemeContext } from './context/ThemeContext';
-import { AuthSessionProvider } from './context/AuthSessionContext';
+import { AuthSessionProvider, useAuthSession } from './context/AuthSessionContext';
 import { PendingRestartProvider } from './context/PendingRestartContext';
 import { installFrontendErrorReporter } from './services/frontendErrorReporter';
 
@@ -25,6 +25,12 @@ const detectBasePath = () => {
   return match ? match[1] : '';
 };
 
+const NativeSessionPage = ({ children }) => {
+  const { delegated } = useAuthSession();
+  return delegated ? <Navigate to="/dashboard" replace /> : children;
+};
+
+const basename = detectBasePath();
 const router = createBrowserRouter([
   {
     path: '/',
@@ -35,18 +41,23 @@ const router = createBrowserRouter([
       { path: 'tracker', element: <TrackerPage /> },
       { path: 'follower', element: <FollowerPage /> },
       { path: 'live-feed', element: <LiveFeedPage /> },
+      ...(basename ? [{
+        path: 'camera-pairing',
+        lazy: async () => ({ Component: (await import('./pages/CameraPairingPage')).default }),
+      }] : []),
       { path: 'recordings', element: <RecordingsPage /> },
       { path: 'models', element: <ModelsPage /> },
       { path: 'logs', element: <LogsPage /> },
       { path: 'validation', element: <ValidationPage /> },
-      { path: 'software-update', element: <SoftwareUpdatePage /> },
-      { path: 'settings', element: <SettingsPage /> },
+      { path: 'software-update', element: <NativeSessionPage><SoftwareUpdatePage /></NativeSessionPage> },
+      { path: 'settings', element: <NativeSessionPage><SettingsPage /></NativeSessionPage> },
     ],
   },
-], { basename: detectBasePath(), future: { v7_relativeSplatPath: true } });
+], { basename, future: { v7_relativeSplatPath: true } });
 
 const AppContent = () => {
   const { theme } = useContext(ThemeContext);
+  const { delegated } = useAuthSession();
 
   useEffect(() => installFrontendErrorReporter(), []);
 
@@ -60,7 +71,7 @@ const AppContent = () => {
     <MuiThemeProvider theme={muiTheme}>
       <CssBaseline />
       <AuthGate>
-        <PendingRestartProvider>
+        <PendingRestartProvider key={delegated ? 'station-viewer' : 'native'} enabled={!delegated}>
           <RouterProvider router={router} future={{ v7_startTransition: true }} />
         </PendingRestartProvider>
       </AuthGate>

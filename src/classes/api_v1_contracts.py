@@ -7,6 +7,9 @@ from typing import Any, Dict, List, Literal, Optional, Tuple
 from fastapi import status
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, model_validator
 
+from classes.mds_camera_integration import (
+    CameraConsentDecision, CameraConsentStatus, CameraJpegClientConfig, CameraPreviewContext,
+)
 from classes.runtime_logging import RUNTIME_LOG_CLAIM_BOUNDARY
 from classes.tracker_output import TrackerDataType
 from classes.tracker_runtime_status import TRACKER_RUNTIME_CLAIM_BOUNDARY
@@ -377,6 +380,9 @@ class APIIntegrationContextResponse(BaseModel):
     readiness: APIIntegrationReadiness
 
 
+CameraContextResponse = APIIntegrationContextResponse | CameraPreviewContext
+
+
 class APIIntegrationConnectionRequest(BaseModel):
     """Explicit observational discovery only; no control arguments accepted."""
 
@@ -741,6 +747,8 @@ class APIAuthSessionResponse(BaseModel):
     authenticated: bool
     auth_mode: str
     principal: APIAuthPrincipal
+    delegated: bool = False
+    camera_label: Optional[str] = None
     csrf_required: bool = True
     csrf_header_name: str
     csrf_token: Optional[str] = None
@@ -1604,6 +1612,9 @@ class APIStreamingClientConfigResponse(BaseModel):
     timestamp: float
 
 
+StreamingClientConfigResponse = APIStreamingClientConfigResponse | CameraJpegClientConfig
+
+
 class APIStreamingMediaHealthResponse(BaseModel):
     """Typed media transport health for API/MCP/dashboard consumers."""
 
@@ -2102,6 +2113,10 @@ STREAMING_MEDIA_HEALTH_ERROR_RESPONSES = {
     },
 }
 STREAMING_CLIENT_CONFIG_ERROR_RESPONSES = {
+    status.HTTP_409_CONFLICT: {
+        "model": APIErrorResponse,
+        "description": "The paired JPEG camera source is unavailable.",
+    },
     status.HTTP_500_INTERNAL_SERVER_ERROR: {
         "model": APIErrorResponse,
         "description": "Streaming browser client configuration could not be evaluated.",

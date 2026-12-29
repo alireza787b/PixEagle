@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock, MagicMock
 import numpy as np
 import pytest
 
-from classes.gstreamer_webrtc_peer import GStreamerWebRTCPeer
+from classes.gstreamer_webrtc_peer import GStreamerWebRTCPeer, TWCC_URI
 from classes.parameters import Parameters
 from classes.video_delivery_budget import VideoDeliveryBudget
 from classes.webrtc_manager import WebRTCManager
@@ -131,6 +131,7 @@ async def test_delivery_cadence_changes_do_not_renegotiate_encoder_caps(monkeypa
                                  set=lambda: stopped.__setitem__(0, True))
     peer._connected = True
     peer._pipeline = MagicMock()
+    peer._pipeline.get_bus.return_value.pop_filtered.return_value = None
     peer._pipeline.get_clock.return_value.get_time.side_effect = lambda: int(now[0] * 1_000_000_000)
     peer._pipeline.get_base_time.return_value = 0
     peer._source = MagicMock()
@@ -142,6 +143,7 @@ async def test_delivery_cadence_changes_do_not_renegotiate_encoder_caps(monkeypa
     submit = MagicMock(wraps=peer.association.submit)
     monkeypatch.setattr(peer.association, "submit", submit)
     gst = SimpleNamespace(
+        MessageType=SimpleNamespace(ERROR=1, EOS=2),
         Caps=SimpleNamespace(from_string=lambda value: value),
         Buffer=SimpleNamespace(new_allocate=lambda *_args: SimpleNamespace(fill=lambda *_: None)),
         FlowReturn=SimpleNamespace(OK=0), State=SimpleNamespace(NULL=0), SECOND=1_000_000_000,
@@ -163,6 +165,23 @@ async def test_delivery_cadence_changes_do_not_renegotiate_encoder_caps(monkeypa
         assert [buffer.duration for buffer in buffers] == [int(1_000_000_000 / p["fps"]) for p in policies]
         assert [call.args[2]["requested_fps"] for call in submit.call_args_list] == [12.0, 13.0, 5.0]
         assert buffers[0].pts < buffers[1].pts < buffers[2].pts
+    finally:
+        await peer.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kind,error", [(1, "pipeline_error"), (2, "source_ended")])
+async def test_media_worker_reports_terminal_bus_messages_before_connection(monkeypatch, kind, error):
+    gst = SimpleNamespace(MessageType=SimpleNamespace(ERROR=1, EOS=2), State=SimpleNamespace(NULL=0))
+    monkeypatch.setattr("classes.gstreamer_webrtc_peer._gstreamer", lambda: (gst, None, None, None, None))
+    peer = GStreamerWebRTCPeer(None)
+    peer._pipeline = MagicMock()
+    bus = peer._pipeline.get_bus.return_value
+    bus.pop_filtered.return_value = SimpleNamespace(type=kind)
+    try:
+        peer._produce()
+        bus.pop_filtered.assert_called_once_with(3)
+        assert peer.snapshot()["error"] == error
     finally:
         await peer.close()
 
@@ -277,6 +296,45 @@ async def test_timed_out_native_cleanup_retains_its_resource_slot_until_completi
     assert manager.video_budget.snapshot()['native_reservations'] == 0
     assert await manager._reserve_signaling_slot()
     await manager._release_signaling_slot()
+
+
+@pytest.mark.asyncio
+async def test_repeated_preview_close_releases_native_pipeline_and_transport(monkeypatch):
+    if importlib.util.find_spec("gi") is None:
+        pytest.skip("Optional GStreamer introspection is not installed")
+    from aiortc import RTCConfiguration, RTCPeerConnection
+    from classes.gstreamer_frame_association import gstreamer_capabilities
+
+    runtime = gstreamer_capabilities()
+    missing = runtime.get("missing_elements", {})
+    if (not runtime["available"] or not runtime.get("available_codecs")
+            or missing.get("webrtc_transport") or missing.get("congestion_control")):
+        pytest.skip("Optional adaptive WebRTC runtime is not installed")
+    receiver = RTCPeerConnection(RTCConfiguration(iceServers=[]))
+    try:
+        receiver.addTransceiver("video", direction="recvonly")
+        offer = (await receiver.createOffer()).sdp.replace("a=recvonly", f"a=recvonly\r\na=extmap:6 {TWCC_URI}")
+    finally:
+        await receiver.close()
+
+    native_refs = []
+    sender = GStreamerWebRTCPeer._congestion_sender
+
+    def observe_sender(self, peer, transport):
+        controller = sender(self, peer, transport)
+        native_refs.extend([controller.weak_ref(), transport.weak_ref()])
+        return controller
+
+    monkeypatch.setattr(GStreamerWebRTCPeer, "_congestion_sender", observe_sender)
+    for cycle in range(3):
+        peer = GStreamerWebRTCPeer(None, preview_source=("camera", "stream", "source"))
+        try:
+            await peer.answer(offer)
+            native_refs.extend([peer._pipeline.weak_ref(), peer._webrtc.weak_ref()])
+        finally:
+            await peer.close()
+        assert len(native_refs) == (cycle + 1) * 4
+        assert all(ref() is None for ref in native_refs)
 
 
 @pytest.mark.asyncio

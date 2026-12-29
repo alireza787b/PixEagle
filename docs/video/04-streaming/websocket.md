@@ -59,6 +59,33 @@ GET /api/v1/streams/media-health
 It reports connection and frame-publisher state; it does not prove that a
 remote browser or QGC client rendered video.
 
+### Paired MDS camera preview
+
+The station's preview credential can read the existing integration context,
+read the JPEG source identity from `GET /api/v1/streams/client-config`, and
+open `/ws/video_feed`. The client-config response identifies the
+`camera.jpeg.v1` capability, PixEagle instance and runtime, and the current
+`stream_id`, `stream_epoch`, and `source_epoch` under `video`.
+An unavailable source returns HTTP 409.
+
+The station uses the approved HTTPS authority and its bearer header for both
+reads and the socket. The socket requires the exact PixEagle camera Origin.
+Both reads omit Origin. The paired requests use empty cookie and query fields.
+A pending credential replacement can prove the integration context and gains
+JPEG access when confirmed.
+
+The station begins the socket with `stream_capabilities` and sets
+`adaptive_dimensions` and `latest_frame_ack` to true. Send a new
+`delivery_token` for the first frame and with each matching `frame_ack`.
+An ACK may include bounded presentation timing, a zero or one dropped-frame
+count, and a `presentation_status` of `drawn`, `superseded`, or
+`decode_failed`. Each frame carries capture provenance and the current
+challenge. Selection geometry is reserved for interactive delivery.
+
+PixEagle closes the preview socket when the camera source or stream generation
+changes, local enrollment no longer matches, or the grant expires, rotates, or
+is revoked. The station must review the source identity on each new connection.
+
 ## Configuration
 
 ```yaml

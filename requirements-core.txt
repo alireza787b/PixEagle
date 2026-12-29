@@ -41,6 +41,11 @@ python-multipart
 gunicorn; platform_system != "Windows"
 aiortc
 
+# Station sign-in is available on camera installations with the supported runtime.
+Authlib == 1.10.0; python_version >= "3.11"
+joserfc == 1.8.0; python_version >= "3.11"
+httpx >= 0.27, < 1; python_version >= "3.11"
+
 # Numerical processing and tracking support
 # Python 3.13+ requires NumPy 2.x wheels.
 numpy >= 1.24.0, < 2.0; python_version < "3.13"

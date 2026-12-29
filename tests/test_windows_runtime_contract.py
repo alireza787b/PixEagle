@@ -196,7 +196,9 @@ def test_bootstrap_accepts_supported_python_launcher_without_exiting_shell():
     assert "legacyInitScript" not in bootstrap
     assert "PIXEAGLE_WINDOWS_NONINTERACTIVE" in bootstrap
     assert "PIXEAGLE_WINDOWS_SKIP_SOURCE_UPDATE" in bootstrap
-    assert "--non-interactive --without-sidecars" in bootstrap
+    assert '$initArgs = @("scripts\\init.bat")' in bootstrap
+    assert '$initArgs += @("--non-interactive", "--without-sidecars")' in bootstrap
+    assert "& $env:COMSPEC /d /c @initArgs" in bootstrap
     assert not any(
         line.strip().startswith("exit ")
         for line in bootstrap.splitlines()

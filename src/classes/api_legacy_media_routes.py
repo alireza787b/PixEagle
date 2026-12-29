@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import time
 import re
 from collections import deque
@@ -26,6 +27,10 @@ from classes.api_security_types import (
 )
 from classes.parameters import Parameters
 from classes.frame_publisher import StampedFrame
+from classes.mds_camera_integration import CameraJpegVideo, jpeg_video_identity
+
+
+_DELIVERY_TOKEN = re.compile(r"[A-Za-z0-9_-]{16,128}")
 
 
 @dataclass
@@ -41,6 +46,8 @@ class ClientConnection:
     frame_queue: deque[Any]
     websocket: Any = None
     principal: APIPrincipal | None = None
+    preview_source: CameraJpegVideo | None = None
+    preview_closed: bool = False
     latest_frame_ack_enabled: bool = False
     frame_in_flight_id: int | None = None
     last_acknowledged_frame_id: int = -1
@@ -63,8 +70,50 @@ class ClientConnection:
 
     def accept_delivery_token(self, value) -> None:
         """Bounded correlation nonce, never an authentication credential."""
-        if isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_-]{16,128}", value):
+        if isinstance(value, str) and _DELIVERY_TOKEN.fullmatch(value):
             self.delivery_token = value
+
+
+def _unique_message_fields(pairs):
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("Duplicate preview message field")
+    return fields
+
+
+async def receive_preview_message(websocket, client):
+    """Validate the station's one negotiation and exact outstanding frame ACK."""
+    try:
+        text = await websocket.receive_text()
+        if not isinstance(text, str) or len(text) > 1024:
+            return None
+        message = json.loads(text, object_pairs_hook=_unique_message_fields)
+    except (KeyError, ValueError, RecursionError):
+        return None
+    if not isinstance(message, dict):
+        return None
+    token = message.get("delivery_token")
+    if not isinstance(token, str) or not _DELIVERY_TOKEN.fullmatch(token) or token == client.delivery_token:
+        return None
+    if message.get("type") == "stream_capabilities":
+        if (set(message) == {"type", "adaptive_dimensions", "latest_frame_ack", "delivery_token"}
+                and message["adaptive_dimensions"] is True and message["latest_frame_ack"] is True
+                and not client.latest_frame_ack_enabled):
+            return message
+        return None
+    if message.get("type") != "frame_ack" or set(message) - {
+            "type", "frame_id", "delivery_token", "presentation_delay_ms", "presentation_status", "dropped_frames",
+    }:
+        return None
+    frame_id = message.get("frame_id")
+    delay = message.get("presentation_delay_ms", 0)
+    dropped = message.get("dropped_frames", 0)
+    outcome = message.get("presentation_status", "drawn")
+    if (client.latest_frame_ack_enabled and type(frame_id) is int and frame_id == client.frame_in_flight_id
+            and type(delay) in (int, float) and 0 <= delay <= 10000 and type(dropped) is int and dropped in (0, 1)
+            and outcome in ("drawn", "superseded", "decode_failed")):
+        return message
+    return None
 
 
 class SessionBoundStreamingResponse(StreamingResponse):
@@ -349,6 +398,7 @@ async def video_feed_websocket_optimized(handler: Any, websocket: Any) -> None:
 
     auth_runtime = getattr(handler, "api_auth_runtime", None)
     connection_principal = APIPrincipal.anonymous()
+    preview_source = None
     if auth_runtime is not None:
         auth_result = authorize_websocket_request(
             runtime=auth_runtime,
@@ -385,6 +435,12 @@ async def video_feed_websocket_optimized(handler: Any, websocket: Any) -> None:
             )
             return
         connection_principal = auth_result.principal
+        if connection_principal.kind == APIPrincipalKind.CAMERA_PREVIEW:
+            try:
+                preview_source = jpeg_video_identity(handler.frame_publisher, prefer_osd=Parameters.STREAM_PROCESSED_OSD)
+            except ValueError:
+                await websocket.close(code=1008, reason="Camera source is unavailable")
+                return
 
     await websocket.accept()
     client_id = f"ws_{id(websocket)}_{time.time()}"
@@ -404,6 +460,7 @@ async def video_feed_websocket_optimized(handler: Any, websocket: Any) -> None:
             frame_queue=deque(maxlen=Parameters.MAX_FRAME_QUEUE),
             websocket=websocket,
             principal=connection_principal,
+            preview_source=preview_source,
         )
         handler._update_active_connection_count()
 
@@ -411,35 +468,27 @@ async def video_feed_websocket_optimized(handler: Any, websocket: Any) -> None:
     handler.quality_engine.register_client(client_id, Parameters.STREAM_QUALITY)
     handler.logger.info(f"WebSocket connected: {client_id}")
 
+    tasks = set()
     try:
         client = handler.ws_connections.get(client_id)
         if client is None:
             return
-        send_task = asyncio.create_task(handler._ws_send_frames(websocket, client))
-        receive_task = asyncio.create_task(
-            handler._ws_receive_messages(websocket, client)
-        )
-        session_task = asyncio.create_task(
-            handler._ws_monitor_session(websocket, client)
-        )
-
-        done, pending = await asyncio.wait(
-            [send_task, receive_task, session_task],
-            return_when=asyncio.FIRST_COMPLETED,
-        )
-
-        for task in pending:
-            task.cancel()
-        if pending:
-            await asyncio.gather(*pending, return_exceptions=True)
-        if done:
-            await asyncio.gather(*done, return_exceptions=True)
+        tasks = {
+            asyncio.create_task(handler._ws_send_frames(websocket, client)),
+            asyncio.create_task(handler._ws_receive_messages(websocket, client)),
+            asyncio.create_task(handler._ws_monitor_session(websocket, client)),
+        }
+        await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
 
     except WebSocketDisconnect:
         handler.logger.info(f"WebSocket disconnected: {client_id}")
     except Exception as exc:
         handler.logger.error(f"WebSocket error: {exc}")
     finally:
+        for task in tasks:
+            task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
         await handler._cleanup_websocket_client(client_id)
 
 

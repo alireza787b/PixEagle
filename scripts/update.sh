@@ -432,8 +432,13 @@ runtime_listener_labels() {
     }
     umask "$previous_umask"
 
-    for port in "$dashboard_port" "$backend_port" "$websocket_port" \
-        "$mavlink2rest_port" "$mavsdk_port"; do
+    local -a ports=("$dashboard_port" "$backend_port")
+    local aircraft_role
+    aircraft_role="$(python3 "$PROJECT_ROOT/src/classes/aircraft_role.py" 2>/dev/null || true)"
+    if [[ "$aircraft_role" != "camera_only" ]]; then
+        ports+=("$websocket_port" "$mavlink2rest_port" "$mavsdk_port")
+    fi
+    for port in "${ports[@]}"; do
         if ! : > "$lsof_error_file"; then
             printf '%s\n' "listener ownership unknown (cannot reset private lsof diagnostics)"
             break

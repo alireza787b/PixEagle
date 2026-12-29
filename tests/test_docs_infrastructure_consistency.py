@@ -925,7 +925,7 @@ def test_px4_mavlink_ingress_contract_matches_runtime_defaults_and_handoff():
     assert 'PX4_SYSTEM_ADDRESS="udpin://127.0.0.1:14540"' in launcher
     assert "MAVSDK Server gRPC listens on all interfaces" in launcher
     assert 'DEFAULT_MAVLINK_SRC="udpin:127.0.0.1:14569"' in bridge
-    assert "127.0.0.1:14540 and 127.0.0.1:14569" in installer
+    assert MAVLINK_PORT_CONTRACT_DOC.relative_to(PROJECT_ROOT).as_posix() in installer
     assert "Network lab will listen on all interfaces (0.0.0.0)" in installer
     assert "browser setup does not open TCP 50051" in installer
 

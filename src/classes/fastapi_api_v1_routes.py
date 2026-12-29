@@ -14,6 +14,10 @@ from classes.api_v1_paths import (
     API_V1_ACTION_CONFIG_APPLY_PATH,
     API_V1_ACTION_OSD_SET_PATH,
     API_V1_INTEGRATION_CONTEXT_PATH,
+    API_V1_CAMERA_PAIRING_PATH,
+    API_V1_CAMERA_SIGN_IN_PATH,
+    API_V1_CAMERA_SIGN_IN_CALLBACK_PATH,
+    API_V1_CAMERA_SIGN_IN_FINISH_PATH,
     API_V1_NATIVE_TARGET_STATE_PATH,
     API_V1_NATIVE_FOLLOWING_PATH,
     API_V1_NATIVE_SAFETY_PATH,
@@ -79,7 +83,7 @@ from classes.api_v1_paths import (
 class ApiV1RouteSpec:
     """Static route contract used by runtime registration and inventory tests."""
 
-    method: Literal["DELETE", "GET", "PATCH", "POST"]
+    method: Literal["DELETE", "GET", "HEAD", "PATCH", "POST"]
     path: str
     handler: str
     response_model: str | None
@@ -160,9 +164,44 @@ API_V1_ROUTE_SPECS: tuple[ApiV1RouteSpec, ...] = (
     ),
     ApiV1RouteSpec(
         method="GET", path=API_V1_INTEGRATION_CONTEXT_PATH,
-        handler="get_integration_context", response_model="APIIntegrationContextResponse",
+        handler="get_integration_context", response_model="CameraContextResponse",
         responses="INTEGRATION_ERROR_RESPONSES", operation_id="get_integration_context",
         tags=("integration",),
+    ),
+    ApiV1RouteSpec(
+        method="GET", path=API_V1_CAMERA_PAIRING_PATH,
+        handler="get_camera_pairing", response_model="CameraConsentStatus",
+        responses="INTEGRATION_ERROR_RESPONSES", operation_id="get_camera_pairing",
+        tags=("integration",),
+    ),
+    ApiV1RouteSpec(
+        method="POST", path=API_V1_CAMERA_PAIRING_PATH,
+        handler="decide_camera_pairing", response_model="CameraConsentDecision",
+        responses="INTEGRATION_ERROR_RESPONSES", operation_id="decide_camera_pairing",
+        tags=("integration",),
+    ),
+    ApiV1RouteSpec(
+        method="HEAD", path=API_V1_CAMERA_SIGN_IN_PATH,
+        handler="camera_sign_in_capability", response_model=None, responses="INTEGRATION_ERROR_RESPONSES",
+        operation_id="camera_sign_in_capability", tags=("integration", "auth"), status_code="status.HTTP_204_NO_CONTENT",
+        response_class="Response",
+    ),
+    ApiV1RouteSpec(
+        method="GET", path=API_V1_CAMERA_SIGN_IN_PATH,
+        handler="begin_camera_sign_in", response_model=None, responses="INTEGRATION_ERROR_RESPONSES",
+        operation_id="begin_camera_sign_in", tags=("integration", "auth"), response_class="RedirectResponse",
+        status_code="status.HTTP_303_SEE_OTHER",
+    ),
+    ApiV1RouteSpec(
+        method="POST", path=API_V1_CAMERA_SIGN_IN_CALLBACK_PATH,
+        handler="camera_sign_in_callback", response_model=None, responses="INTEGRATION_ERROR_RESPONSES",
+        operation_id="camera_sign_in_callback", tags=("integration", "auth"), response_class="HTMLResponse",
+    ),
+    ApiV1RouteSpec(
+        method="GET", path=API_V1_CAMERA_SIGN_IN_FINISH_PATH,
+        handler="finish_camera_sign_in", response_model=None, responses="INTEGRATION_ERROR_RESPONSES",
+        operation_id="finish_camera_sign_in", tags=("integration", "auth"), response_class="RedirectResponse",
+        status_code="status.HTTP_303_SEE_OTHER",
     ),
     ApiV1RouteSpec(
         method="GET", path=API_V1_NATIVE_FOLLOWING_PATH,
@@ -323,7 +362,7 @@ API_V1_ROUTE_SPECS: tuple[ApiV1RouteSpec, ...] = (
         method="GET",
         path=API_V1_STREAMING_CLIENT_CONFIG_PATH,
         handler="get_streaming_client_config",
-        response_model="APIStreamingClientConfigResponse",
+        response_model="StreamingClientConfigResponse",
         responses="STREAMING_CLIENT_CONFIG_ERROR_RESPONSES",
         operation_id="get_streaming_client_config",
         tags=("streams",),

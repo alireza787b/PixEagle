@@ -21,6 +21,7 @@ from urllib.parse import parse_qs
 
 from classes.api_exposure_policy import APIExposurePolicy, is_loopback_host
 from classes.api_security_policy import resolve_route_security_policy
+from classes.api_v1_paths import API_V1_INTEGRATION_CONTEXT_PATH, API_V1_STREAMING_CLIENT_CONFIG_PATH
 from classes.api_security_types import (
     APIAccessMode,
     APIAuditPolicy,
@@ -56,6 +57,7 @@ from classes.browser_user_store import (
     make_user_record,
     verify_password_pbkdf2_sha256,
 )
+from classes.mds_camera_pairing import PREVIEW_PREFIX
 
 
 API_AUTH_MODE_LOCAL_COMPAT = "local_compat"
@@ -140,9 +142,11 @@ class APISessionRecord:
     csrf_token: str
     created_at: float
     expires_at: float
+    delegation: Any = field(default=None, repr=False, compare=False)
 
     def is_active(self, *, now: Optional[float] = None) -> bool:
-        return (now if now is not None else time.time()) < self.expires_at
+        return ((now if now is not None else time.time()) < self.expires_at
+                and (self.delegation is None or self.delegation.is_active()))
 
 
 class APISessionStore:
@@ -158,6 +162,7 @@ class APISessionStore:
         username: str,
         role: str,
         ttl_seconds: int,
+        delegation=None,
     ) -> APISessionRecord:
         now = time.time()
         record = APISessionRecord(
@@ -167,6 +172,7 @@ class APISessionStore:
             csrf_token=secrets.token_urlsafe(32),
             created_at=now,
             expires_at=now + max(1, int(ttl_seconds)),
+            delegation=delegation,
         )
         with self._lock:
             self._records[record.session_id] = record
@@ -178,10 +184,14 @@ class APISessionStore:
             return None
         with self._lock:
             record = self._records.get(normalized)
-            if record is not None and not record.is_active():
-                self._records.pop(normalized, None)
-                return None
-            return record
+        if record is not None and not record.is_active():
+            self.revoke(normalized)
+            return None
+        return record
+
+    def delegated_sessions(self) -> tuple[APISessionRecord, ...]:
+        with self._lock:
+            return tuple(record for record in self._records.values() if record.delegation is not None)
 
     def revoke(self, session_id: str) -> bool:
         normalized = str(session_id or "").strip()
@@ -346,6 +356,7 @@ class APIAuthRuntime:
     session_cookie_secure: bool = False
     csrf_header_name: str = DEFAULT_CSRF_HEADER_NAME
     allow_unauthenticated_media_streaming: bool = False
+    camera_preview: Any = field(default=None, repr=False, compare=False)
     _user_mutation_lock: threading.RLock = field(
         default_factory=threading.RLock,
         init=False,
@@ -943,6 +954,7 @@ def authorize_http_request(
     host_header: Optional[str],
     exposure_policy: APIExposurePolicy,
     query_params: Optional[Mapping[str, Any]] = None,
+    query_string: str = "",
 ) -> APITransportAuthorizationResult:
     """Authorize one HTTP route after exposure Host/Origin checks pass."""
     return _authorize_transport(
@@ -954,6 +966,7 @@ def authorize_http_request(
         host_header=host_header,
         exposure_policy=exposure_policy,
         query_params=query_params,
+        has_query=bool(query_string or query_params),
     )
 
 
@@ -977,6 +990,7 @@ def authorize_websocket_request(
         host_header=host_header,
         exposure_policy=exposure_policy,
         query_params=parse_qs(query_string, keep_blank_values=True),
+        has_query=bool(query_string),
     )
 
 
@@ -1034,6 +1048,7 @@ def _authorize_transport(
     host_header: Optional[str],
     exposure_policy: APIExposurePolicy,
     query_params: Optional[Mapping[str, Any]],
+    has_query: bool,
 ) -> APITransportAuthorizationResult:
     anonymous = APIPrincipal.anonymous()
     normalized_method = str(method or "").strip().upper()
@@ -1048,6 +1063,26 @@ def _authorize_transport(
             sensitivity=policy.sensitivity,
         )
 
+    authorization = _header_get(headers, "authorization")
+    scheme, credential = _parse_authorization_header(authorization)
+    if scheme == "bearer" and credential and credential.startswith(PREVIEW_PREFIX) and runtime.camera_preview:
+        context = (normalized_method, path) == ("GET", API_V1_INTEGRATION_CONTEXT_PATH)
+        config = (normalized_method, path) == ("GET", API_V1_STREAMING_CLIENT_CONFIG_PATH)
+        video = normalized_method == "WEBSOCKET" and path in {"/ws/video_feed", "/ws/webrtc_signaling"}
+        expected_origin = runtime.camera_preview.origin if video else None
+        if (not (context or config or video) or has_query or _header_get(headers, "cookie") is not None
+                or _header_get(headers, "origin") != expected_origin):
+            return _result(False, 403, "camera_preview_route_denied", anonymous,
+                           audit_policy=policy.audit, sensitivity=policy.sensitivity)
+        proposal = runtime.camera_preview.authenticate(credential, host_header, committed_only=not context)
+        if proposal is None:
+            return _result(False, 401, "invalid_camera_preview_credential", anonymous,
+                           audit_policy=policy.audit, sensitivity=policy.sensitivity)
+        principal = APIPrincipal.camera_preview(
+            generation=str(proposal.operation_id), station=str(proposal.binding.station_id),
+        )
+        return _result(True, 200, "allowed", principal, audit_policy=policy.audit, sensitivity=policy.sensitivity)
+
     is_loopback_client = is_loopback_transport_client(
         client_host=client_host,
         host_header=host_header,
@@ -1058,9 +1093,7 @@ def _authorize_transport(
         is_loopback_host(client_host or "")
         and has_proxy_forwarded_client_headers(headers)
     )
-    principal, auth_error = runtime.principal_from_authorization_header(
-        _header_get(headers, "authorization")
-    )
+    principal, auth_error = runtime.principal_from_authorization_header(authorization)
     if auth_error is not None:
         return _result(
             False,

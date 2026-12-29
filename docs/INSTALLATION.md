@@ -38,6 +38,10 @@ Core, installs the current-user `pixeagle` directory shortcut and standalone
 service controls, and leaves dlib, OpenCV/GStreamer compilation, boot
 auto-start, and SSH login hints disabled.
 
+For standalone video and local tracking with aircraft access disabled, follow
+[camera-only setup](setup/setup-profiles.md#camera-only-operation). For an
+enrolled MDS companion, use the [managed camera setup](setup/setup-profiles.md#use-pixeagle-as-a-camera-on-an-mds-companion).
+
 For a configured live camera/PX4 runtime:
 
 ```bash
@@ -65,6 +69,9 @@ standalone service controls, boot auto-start, and SSH login hints. Every prompt
 shows its Enter default. Resource-heavy builds, auto-start, and login hints are
 never selected silently, and the summary lists the commands for adding them
 later.
+
+On an enrolled MDS companion, deferring camera-only setup skips the browser
+lab. Run `make init` in the installed checkout to review the choice.
 
 For a beginner, the interactive one-liner is the complete installation and
 first lab run. Its final address choice starts the bundled-video demo: Enter
@@ -107,7 +114,9 @@ package operation and asks for an interactive rerun.
 ### Optional advanced video runtime
 
 Keep the recommended Core defaults for the first video-file or USB-camera
-run; browser WebRTC and JPEG delivery do not require GStreamer. If you choose
+run. The PixEagle dashboard can use WebRTC and JPEG without GStreamer.
+For MDS Overview, direct WebRTC requires the optional GStreamer sender.
+The station can relay JPEG with Core alone. If you choose
 **advanced GStreamer video support**, setup installs its media runtime together
 with the OpenCV capture backend. There is no separate codec, ICE or bandwidth
 estimator question.
@@ -192,6 +201,28 @@ x64 Core local-lab preview is under acceptance for CPython 3.11/3.12 and Node
 24; it does not provide Linux feature or deployment parity. See
 [Native Windows x64 Core Preview](WINDOWS_SETUP.md).
 
+### Choose a host for PX4 simulation
+
+Use the Linux bootstrap for PixEagle and run the simulator as a separate,
+explicit step. Start with headless PX4 SIH as SITL on a supported simulator
+build. Use Gazebo when you need its visual world or sensor simulation.
+[PixEagle SITL validation setup](drone-interface/04-infrastructure/sitl-setup.md) · [PX4 simulator documentation](https://docs.px4.io/main/en/simulation/)
+
+| Operator host | First simulation setup |
+| --- | --- |
+| Debian-family Linux desktop | Install PixEagle and run the simulator on the same host. |
+| Windows | Run PixEagle and the simulator in the same Ubuntu WSL 2 distribution. Open the dashboard from the Windows browser. |
+| macOS | Run PixEagle and the simulator in the same Ubuntu VM or remote Linux host. Open that Linux dashboard from the Mac browser. Check the simulator build for the guest architecture. |
+| Linux companion | Use the Linux companion setup for the required services. Use a separate simulation environment for the desktop lab. [Companion and camera profiles](setup/setup-profiles.md#camera-only-operation) |
+
+Co-locating the runtime and simulator lets each use the documented Linux
+MAVLink settings. A separate VM or container needs an explicit UDP path from
+the simulator to the consumer. Use the simulator's configured destination
+and give each independent consumer its own endpoint. Dashboard HTTP and
+PX4 UDP are separate checks. Check addressing and firewall rules for the
+chosen WSL or container network, and verify heartbeat reception before using
+the simulator. [PX4 port reference](https://docs.px4.io/main/en/sim_sih/#port-reference) · [WSL networking](https://learn.microsoft.com/en-us/windows/wsl/networking) · [Docker networking](https://docs.docker.com/desktop/features/networking/)
+
 ## Prerequisites
 
 ```bash
@@ -207,8 +238,9 @@ The `scripts/init.sh` (or `make init`) performs a 10-step setup:
 2. **System Packages** - Installs missing dependencies
 3. **Python Virtual Environment** - Creates isolated venv
 4. **Python Dependencies** - Installs role-based Core/AI requirements
-5. **Node.js via nvm** - Verifies a commit-pinned nvm installer SHA-256, stages
-   the exact nvm commit privately, then installs Node.js for the dashboard
+5. **Node.js via nvm** - Fetches the exact nvm commit into private staging,
+   verifies the checkout and installer SHA-256, then installs Node.js for the
+   dashboard
 6. **Dashboard Dependencies** - Reuses a matching, fully validated dependency
    tree or runs lockfile-enforced `npm ci`
 7. **Configuration Defaults** - Preserves existing runtime/dashboard settings
@@ -841,9 +873,11 @@ bash scripts/stop.sh         # Stop the manual runtime
 Native Windows remains an opt-in preview. Use WSL 2 or a maintained
 Debian-family Linux host for normal installation. The candidate scope is
 Windows 11 x64, CPython 3.11/3.12, Node 24, Core, bundled video, classic
-CSRT/KCF tracking, and an authenticated loopback-only dashboard/backend. Exact
-native CI passed authenticated HTTP JPEG, WebSocket JPEG, and WebRTC; a clean
-Windows 11 operator walkthrough is still required.
+CSRT/KCF tracking, and an authenticated loopback-only dashboard/backend.
+Native CI runs the PowerShell installer in an existing checkout and decodes
+HTTP JPEG, WebSocket JPEG, and WebRTC through Python clients. A clean Windows
+11 run of the public one-liner, interactive setup and browser walkthrough
+remains an acceptance step.
 
 For a fresh PowerShell install:
 

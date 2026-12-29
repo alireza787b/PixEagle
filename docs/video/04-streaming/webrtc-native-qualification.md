@@ -1,5 +1,35 @@
 # Native WebRTC qualification
 
+## MDS camera-only preview
+
+An approved MDS station can request a receive-only connection on
+`/ws/webrtc_signaling`. The same camera preview grant used for JPEG works only
+with the exact PixEagle origin, a committed grant and its current camera
+installation. The filtered `GET /api/v1/streams/client-config` response can
+include `rtc_codecs` with the available subset of `vp8` and `h264` when the
+station sends `X-PixEagle-Preview-RTC: 1` and the optional GStreamer sender and
+congestion controller are ready. JPEG clients receive the existing response.
+
+A station relays one camera offer and its frame challenges. The offer uses
+one receive-only video section with one codec and omits browser ICE
+candidates. The sender omits STUN and TURN and sends host UDP candidates to
+the station, where MDS filters them against its approved camera address. The
+H.264 answer advertises the constrained-baseline level selected for the
+encoder. The media worker sends camera frames through direct encrypted WebRTC
+and reports the exact RTP timestamp, SSRC and capture identity on the bound
+signaling connection. The preview skips selection geometry and frame pins.
+
+The provider closes with `1013` when native delivery is unavailable. Invalid
+signaling, three seconds without a fresh challenge, a revoked or expired
+grant or a changed source close with `1008`. The station controls verified
+fallback to JPEG. Existing standalone and QGC capability checks continue to
+apply to their own sessions.
+
+The GStreamer 1.24.2 bench completed 100 repeated browser opens and closes
+without retaining ICE or peer-connection workers. Its isolated WireGuard
+replay covered direct VP8, JPEG fallback with UDP blocked from the start,
+and verified changes to JPEG when UDP stopped during playback.
+
 ## Current behavior
 
 The authenticated WebRTC signaling manager prefers the locally supported H.264

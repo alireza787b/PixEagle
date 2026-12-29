@@ -61,6 +61,14 @@ describe('persistent pending restart state', () => {
     jest.restoreAllMocks();
   });
 
+  test('does not request or display configuration restart state while disabled', () => {
+    renderRestartUi('dashboard', { enabled: false });
+
+    expect(apiFetchJson).not.toHaveBeenCalled();
+    expect(screen.queryByText('Config restart status unavailable')).not.toBeInTheDocument();
+    expect(screen.queryByText('System restart required')).not.toBeInTheDocument();
+  });
+
   test('keeps the server-owned pending state after Later, route replacement, and provider remount', async () => {
     apiFetchJson.mockResolvedValue(runtimeStatus());
 

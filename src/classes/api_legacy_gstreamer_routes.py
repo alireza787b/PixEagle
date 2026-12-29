@@ -37,6 +37,7 @@ def _qgc_setup_hint() -> str:
 async def get_gstreamer_status(handler: Any) -> JSONResponse:
     """Get GStreamer QGC output stream status and configuration."""
     try:
+        camera_only = getattr(handler.app_controller, "camera_only", False) is True
         gstreamer_handler = getattr(handler.app_controller, "gstreamer_handler", None)
         is_active = _is_gstreamer_active(gstreamer_handler)
         runtime_status = (
@@ -45,7 +46,7 @@ async def get_gstreamer_status(handler: Any) -> JSONResponse:
 
         return JSONResponse(
             content={
-                "available": True,
+                "available": not camera_only,
                 "enabled": is_active,
                 "config_enabled": bool(
                     getattr(Parameters, "ENABLE_GSTREAMER_STREAM", False)
@@ -81,6 +82,8 @@ async def get_gstreamer_status(handler: Any) -> JSONResponse:
 
 async def toggle_gstreamer(handler: Any) -> JSONResponse:
     """Toggle GStreamer QGC output stream on or off at runtime."""
+    if getattr(handler.app_controller, "camera_only", False) is True:
+        raise HTTPException(status_code=409, detail="QGroundControl output is unavailable in camera-only setup")
     try:
         gstreamer_handler = getattr(handler.app_controller, "gstreamer_handler", None)
         was_active = _is_gstreamer_active(gstreamer_handler)

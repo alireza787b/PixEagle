@@ -183,7 +183,6 @@ MAVLink:
   # 📡 MAVLink telemetry data source (MAVLink2REST)
   MAVLINK_ENABLED: true
   # For local: 127.0.0.1
-  # For WSL: 172.21.148.30 (your WSL IP)
   MAVLINK_HOST: 127.0.0.1
   MAVLINK_PORT: 8088
   MAVLINK_SYSTEM_ID: 1           # Explicit autopilot telemetry route; not proof of aircraft identity
