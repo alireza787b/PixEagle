@@ -228,11 +228,13 @@ async def get_auth_session(owner: Any, request: Request) -> APIAuthSessionRespon
     principal = _principal_from_request(request)
     session: Optional[APISessionRecord] = runtime.session_record_for_principal(principal)
     session_principal = principal if session is not None else APIPrincipal.anonymous()
+    delegation = session.delegation if session is not None else None
     return APIAuthSessionResponse(
         authenticated=session is not None,
         auth_mode=runtime.mode,
         principal=_session_principal_payload(session_principal),
-        delegated=session is not None and session.delegation is not None,
+        delegated=delegation is not None,
+        camera_label=delegation.camera_label if delegation is not None else None,
         csrf_required=runtime.browser_sessions_enabled,
         csrf_header_name=runtime.csrf_header_name,
         csrf_token=session.csrf_token if session is not None else None,

@@ -202,6 +202,7 @@ def test_sign_in_viewer_preserves_sessions_and_revokes_at_sign_out(station_camer
         assert finish.status_code == 303 and finish.headers["location"] == "/pixeagle/"
         data = http.get(AUTH).json()
         assert data["authenticated"] and data["delegated"] and data["principal"]["role"] == "viewer"
+        assert data["camera_label"] == f"H{binding.hw_id} · {binding.runtime_mode.upper()}"
         cookie = http.cookies[owner.api_auth_runtime.session_cookie_name]
         _callback(http, binding, _start(http, binding, response_mode))
         assert http.get(FINISH, follow_redirects=False).status_code == 303
@@ -223,7 +224,9 @@ def test_station_cannot_overwrite_existing_native_account(station_camera):
         finish = http.get(FINISH, follow_redirects=False)
         assert finish.status_code == 409 and "already signed in" in finish.text
         assert "href='/pixeagle/'>Open PixEagle</a>" in finish.text
+        assert "keep using the current account" in finish.text
         native = http.get(AUTH).json()
+        assert native.get("camera_label") is None
         assert native["principal"]["role"] == "admin" and native["delegated"] is False
         assert http.cookies[owner.api_auth_runtime.session_cookie_name] == admin.session_id
         assert not authorized

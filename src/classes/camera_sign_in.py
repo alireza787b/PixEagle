@@ -64,6 +64,11 @@ class CameraViewerLease:
     station_expires_at: int
     deadline: float
 
+    @property
+    def camera_label(self) -> str:
+        binding = self.approval[0]
+        return f"H{binding.hw_id} · {binding.runtime_mode.upper()}"
+
     def is_active(self) -> bool:
         return (time.monotonic() < self.deadline and time.time() < self.station_expires_at
                 and self.approval == self.service.camera.sign_in_approval())

@@ -17,6 +17,7 @@ const AuthStatusMenu = () => {
   const {
     authenticated,
     delegated,
+    cameraLabel,
     principal,
     usesBrowserSession,
     logout,
@@ -49,7 +50,10 @@ const AuthStatusMenu = () => {
       <Tooltip title={principal?.role ? `Role: ${principal.role}` : 'Signed in'}>
         <Chip
           icon={<AccountCircleIcon />}
-          label={<Typography variant="caption" noWrap>{label}</Typography>}
+          label={<Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, columnGap: 1 }}>
+            {delegated && cameraLabel && <Typography variant="caption" fontWeight={600} noWrap>{cameraLabel}</Typography>}
+            <Typography variant="caption" noWrap>{label}</Typography>
+          </Box>}
           onClick={delegated ? undefined : () => setAccountOpen(true)}
           aria-label={delegated ? label : `Manage account for ${label}`}
           size="small"
@@ -59,6 +63,7 @@ const AuthStatusMenu = () => {
             color: 'inherit',
             borderColor: 'rgba(255,255,255,0.55)',
             maxWidth: delegated ? 'none' : { xs: 126, sm: 180 },
+            ...(delegated && cameraLabel && { height: { xs: 'auto', sm: 24 } }),
             '& .MuiChip-label': {
               minWidth: 0,
               overflow: 'hidden',

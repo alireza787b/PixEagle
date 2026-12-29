@@ -748,6 +748,7 @@ class APIAuthSessionResponse(BaseModel):
     auth_mode: str
     principal: APIAuthPrincipal
     delegated: bool = False
+    camera_label: Optional[str] = None
     csrf_required: bool = True
     csrf_header_name: str
     csrf_token: Optional[str] = None

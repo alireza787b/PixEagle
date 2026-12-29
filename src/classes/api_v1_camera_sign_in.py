@@ -47,10 +47,12 @@ def browser_origin_allowed(service, request, path):
 
 def _failure(*, conflict=False, status_code=400):
     title = "PixEagle is already signed in" if conflict else "PixEagle sign-in could not finish"
-    message = ("Sign out of PixEagle before continuing with this MDS account."
+    message = ("Open PixEagle to keep using the current account. To switch to MDS Viewer, "
+               "sign out in PixEagle, then open the link again from MDS."
                if conflict else "Return to MDS and open PixEagle again.")
     link = "Open PixEagle" if conflict else "Sign in to PixEagle"
-    response = HTMLResponse(f"<!doctype html><meta charset=utf-8><title>{title}</title><h1>{title}</h1><p>{message}</p>"
+    response = HTMLResponse(f"<!doctype html><meta charset=utf-8><meta name='viewport' content='width=device-width, initial-scale=1'>"
+                            f"<title>{title}</title><h1>{title}</h1><p>{message}</p>"
                             f"<a href='/pixeagle/'>{link}</a>",
                             status_code=status_code, headers=_HTML_HEADERS)
     _clear_flow_cookie(response)
