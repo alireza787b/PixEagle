@@ -39,6 +39,7 @@ The preview does not support or validate:
 - Windows services, boot auto-start, or background deployment management;
 - Windows ARM64;
 - USB, CSI, RTSP, gimbal, or other camera hardware;
+- the [Linux camera-only role and MDS pairing](setup/setup-profiles.md#camera-only-operation);
 - LAN or public exposure, TLS termination, firewall automation, or remote
   browsers;
 - PX4, SIH/SITL, X-Plane, Offboard, HIL, vehicle response, field use, or

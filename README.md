@@ -73,6 +73,10 @@ deployment credential. Use the
 [Production Remote Runbook](docs/setup/production-remote-reverse-proxy.md)
 before public or operational exposure.
 
+For a camera or robot without an aircraft, use
+[camera-only setup](docs/setup/setup-profiles.md#camera-only-operation).
+You can add [MDS pairing](docs/integration/pix-mds-camera/README.md) later.
+
 Need Full AI, CUDA/Jetson, Raspberry Pi, GStreamer, services, repair, or secure
 remote access? Continue with the
 [Installation Guide](docs/INSTALLATION.md) and

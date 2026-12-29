@@ -23,13 +23,13 @@ Direct MDS WebRTC uses PixEagle’s optional GStreamer sender and a reachable UD
 
 ## Try the same flow
 
-1. Configure PixEagle with `VIDEO_SOURCE_TYPE: VIDEO_FILE`, set `VIDEO_FILE_PATH` to an absolute path, and use `VIDEO_FILE_EOF_POLICY: LOOP`.
-2. Stop PixEagle and run `sudo python3 src/classes/aircraft_role.py --activate-camera-only`.
-3. Restart PixEagle and open its dashboard. Drag a box around the object. If selection is off, choose **Select Target** first.
-4. To add MDS on the same companion, follow [companion setup](../../setup/setup-profiles.md#use-pixeagle-as-a-camera-on-an-mds-companion). If PixEagle is already camera-only, restart it after enrolling the companion. In MDS, use **Fleet Ops → Camera → Connect**.
-5. Compare the code in MDS and PixEagle, then choose **Allow camera**. Sign out of the PixEagle administrator session after approval to try the MDS Viewer workflow.
-6. In Overview, choose the camera icon. Use **Open PixEagle** for the paired dashboard tab.
-7. In Fleet Ops, use **Reconnect** to recover access or **Remove access → Disconnect** to turn off sharing with the station.
+1. Follow [Linux camera-only setup](../../setup/setup-profiles.md#camera-only-operation). Use the bundled video or set `VIDEO_SOURCE_TYPE: VIDEO_FILE`, `VIDEO_FILE_PATH` to the absolute path of the demo MP4 and `VIDEO_FILE_EOF_POLICY: LOOP`.
+2. Open the PixEagle dashboard as an operator or administrator. Choose **Select Target** if needed, then drag a box around the object.
+3. To add MDS, follow [companion setup](../../setup/setup-profiles.md#use-pixeagle-as-a-camera-on-an-mds-companion) for the enrolled Linux host, HTTPS and both managed services.
+4. As an MDS administrator, select the aircraft in **Fleet Ops** and choose **Camera → Connect → Open PixEagle**.
+5. Sign in as a PixEagle administrator. Compare the aircraft, station and code in both tabs. Choose **Allow camera**, return to MDS and wait for **Connected**.
+6. Sign out of the PixEagle administrator session to try the MDS Viewer workflow. In **Overview**, select the camera icon for a read-only preview. Choose **Open PixEagle** to open the dashboard in another tab.
+7. In **Fleet Ops**, use **Reconnect** to recover access. If a new code appears, repeat the approval. Use **Remove access → Disconnect** to stop sharing.
 
 For standalone aircraft access later, use [the role restore procedure](../../setup/setup-profiles.md#restore-pixeagle-standalone-aircraft-access-later) on the installed checkout.
 

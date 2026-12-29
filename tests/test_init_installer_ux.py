@@ -566,6 +566,37 @@ fi
     assert "Reset:     never performed" in result.stdout
 
 
+@pytest.mark.parametrize("input_mode", ["tty", "noninteractive"])
+def test_one_line_pending_companion_defers_browser_lab(tmp_path, input_mode):
+    checkout = tmp_path / "PixEagle"
+    role_tool = checkout / "src/classes/aircraft_role.py"
+    role_tool.parent.mkdir(parents=True)
+    role_tool.write_text(
+        'import sys\nassert sys.argv[1:] == ["--runtime-role"]\nprint("pending")\n',
+        encoding="utf-8",
+    )
+    result = _run_bash(
+        f'''
+source <(sed '$d' "{INSTALL_SCRIPT}")
+SETUP_RECONCILED=true
+GUIDED_INPUT_MODE={input_mode}
+PIXEAGLE_START_BROWSER_LAB=1
+PIXEAGLE_QUICK_DEMO_HOST=127.0.0.1
+prompt_browser_access_mode() {{ fail "Unexpected browser prompt"; }}
+run_guided_command() {{ fail "Unexpected browser startup"; }}
+start_browser_lab
+show_result
+''',
+        env={"PIXEAGLE_HOME": str(checkout)},
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Camera-only setup pending" in result.stdout
+    assert f"cd {checkout} && make init" in result.stdout
+    assert "PixEagle is ready" not in result.stdout
+    assert "make demo" not in result.stdout
+
+
 def test_one_line_browser_lab_defaults_to_detected_public_host_and_starts(tmp_path):
     secret_dir = tmp_path / "secrets"
     result = _run_bash(

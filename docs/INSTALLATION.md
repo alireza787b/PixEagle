@@ -38,6 +38,10 @@ Core, installs the current-user `pixeagle` directory shortcut and standalone
 service controls, and leaves dlib, OpenCV/GStreamer compilation, boot
 auto-start, and SSH login hints disabled.
 
+For standalone video and local tracking with aircraft access disabled, follow
+[camera-only setup](setup/setup-profiles.md#camera-only-operation). For an
+enrolled MDS companion, use the [managed camera setup](setup/setup-profiles.md#use-pixeagle-as-a-camera-on-an-mds-companion).
+
 For a configured live camera/PX4 runtime:
 
 ```bash
@@ -65,6 +69,9 @@ standalone service controls, boot auto-start, and SSH login hints. Every prompt
 shows its Enter default. Resource-heavy builds, auto-start, and login hints are
 never selected silently, and the summary lists the commands for adding them
 later.
+
+On an enrolled MDS companion, deferring camera-only setup skips the browser
+lab. Run `make init` in the installed checkout to review the choice.
 
 For a beginner, the interactive one-liner is the complete installation and
 first lab run. Its final address choice starts the bundled-video demo: Enter
@@ -107,7 +114,9 @@ package operation and asks for an interactive rerun.
 ### Optional advanced video runtime
 
 Keep the recommended Core defaults for the first video-file or USB-camera
-run; browser WebRTC and JPEG delivery do not require GStreamer. If you choose
+run. The PixEagle dashboard can use WebRTC and JPEG without GStreamer.
+For MDS Overview, direct WebRTC requires the optional GStreamer sender.
+The station can relay JPEG with Core alone. If you choose
 **advanced GStreamer video support**, setup installs its media runtime together
 with the OpenCV capture backend. There is no separate codec, ICE or bandwidth
 estimator question.
