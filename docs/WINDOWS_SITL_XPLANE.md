@@ -100,7 +100,8 @@ Use this optional step only with a reviewed PX4-XPlane launcher that lists
 `--local-router` in its help. Stock 4.5.1 sends directly to QGC and can
 duplicate the offboard feed. The Windows plugin can stay at 4.5.1.
 
-Use Ubuntu with `mavlink-routerd` installed (see
+Prepare the [PX4 build tools](https://docs.px4.io/main/en/dev_setup/dev_env.html)
+in Ubuntu. Use `mavlink-routerd` (see
 [MavlinkAnywhere](https://github.com/alireza787b/mavlink-anywhere)).
 Run `make download-binaries` once in PixEagle. Check `ss -lntup` first.
 Resolve any conflicting services before starting. Use one Ubuntu tab per block.
@@ -182,6 +183,13 @@ $url = Read-Host "Paste the local RTSP link"
 ```
 
 After success use `.\scripts\run.bat`. Only `127.0.0.1` playback is accepted.
+
+<details>
+<summary>Example of CSRT tracking a synthetic RTSP test pattern on Windows</summary>
+
+![PixEagle with active CSRT, Following off and commands blocked](assets/training/native-rtsp-tracking.png)
+
+</details>
 
 **Evidence limit.** PXE-0020 remains open. This manual lab uses a temporary
 router. [Formal validation](drone-interface/04-infrastructure/sitl-setup.md)
