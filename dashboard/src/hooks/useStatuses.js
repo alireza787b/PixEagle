@@ -1080,9 +1080,9 @@ export const useStreamingMediaHealth = (interval = 2000) => {
 const TELEMETRY_GUIDANCE = {
   usable: {
     label: 'Usable',
-    chipLabel: 'Telemetry: Usable',
+    chipLabel: 'MAVLink2REST: Online',
     color: 'success',
-    detail: 'Latest request and cached payload are fresh',
+    detail: 'The telemetry service responded. Verify vehicle identity and heartbeat separately.',
   },
   degraded_latest_request_failed: {
     label: 'Degraded',
