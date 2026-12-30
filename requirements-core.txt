@@ -7,7 +7,8 @@
 
 # Core MAVSDK for drone control
 aiogrpc
-grpcio
+# The generated MAVSDK 4.0.5 stubs require more than the package metadata declares.
+grpcio >= 1.75.0
 # Keep the Python client reproducible alongside the separately pinned server.
 # Any upgrade is a requirements/manifest/test evidence change.
 mavsdk-grpc == 4.0.5

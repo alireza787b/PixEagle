@@ -72,6 +72,7 @@ def test_python_mavsdk_is_reproducibly_pinned():
     requirements = CORE_REQUIREMENTS.read_text(encoding="utf-8")
 
     assert "mavsdk-grpc == 4.0.5" in requirements
+    assert "grpcio >= 1.75.0" in requirements.splitlines()
     policy = POLICY_DOC.read_text(encoding="utf-8")
     assert "separate, exact dependency" in policy
     assert "client and standalone server upgrades" in policy

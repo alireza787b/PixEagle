@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Upgrade older gRPC runtimes during Core setup so the pinned MAVSDK client
+  can import its generated Python modules.
+
 ## Version 7.7.0 (2026-12-29) - Camera-only operation and MDS station access
 
 - Give camera-only setups a stable installation ID shared by media and the
