@@ -271,6 +271,40 @@ def _enforce_browser_credential_acl(path: Path) -> None:
             )
 
 
+def _preview_video(video_source: dict[str, Any]) -> Path | None:
+    from classes.xplane_stream import valid_playback_url
+
+    source = video_source.get("VIDEO_SOURCE_TYPE")
+    if source == "RTSP_OPENCV":
+        if not valid_playback_url(video_source.get("RTSP_URL"), loopback_only=True):
+            raise RuntimeContractError(
+                "Use the local X-Plane Stream RTSP_URL, e.g. rtsp://127.0.0.1:8554/display-1"
+            )
+        if video_source.get("USE_GSTREAMER") is not False or video_source.get("RTSP_PROTOCOL") != "tcp":
+            raise RuntimeContractError("Local RTSP requires USE_GSTREAMER=false and RTSP_PROTOCOL=tcp")
+        return None
+    if source != "VIDEO_FILE":
+        raise RuntimeContractError(
+            "VideoSource.VIDEO_SOURCE_TYPE must be VIDEO_FILE or local RTSP_OPENCV"
+        )
+    video_path_value = str(
+        video_source.get("VIDEO_FILE_PATH", "resources/test4.mp4")
+    ).strip()
+    if not video_path_value:
+        raise RuntimeContractError(
+            "VideoSource.VIDEO_FILE_PATH is empty for the Windows Core preview"
+        )
+    video_path = Path(video_path_value)
+    if not video_path.is_absolute():
+        video_path = PROJECT_ROOT / video_path
+    video_path = video_path.resolve(strict=False)
+    if video_path.is_symlink() or not video_path.is_file():
+        raise RuntimeContractError(
+            f"Windows Core preview video file is unavailable: {video_path}"
+        )
+    return video_path
+
+
 def _runtime_settings() -> dict[str, Any]:
     config = _read_yaml_config()
     video_source = config.get("VideoSource")
@@ -300,25 +334,16 @@ def _runtime_settings() -> dict[str, Any]:
         raise RuntimeContractError(
             "Streaming.ENABLE_STREAMING must be true for the Windows Core preview"
         )
-    if str(video_source.get("VIDEO_SOURCE_TYPE", "")).upper() != "VIDEO_FILE":
-        raise RuntimeContractError(
-            "VideoSource.VIDEO_SOURCE_TYPE must be VIDEO_FILE for the Windows Core preview"
-        )
-    video_path_value = str(
-        video_source.get("VIDEO_FILE_PATH", "resources/test4.mp4")
-    ).strip()
-    if not video_path_value:
-        raise RuntimeContractError(
-            "VideoSource.VIDEO_FILE_PATH is empty for the Windows Core preview"
-        )
-    video_path = Path(video_path_value)
-    if not video_path.is_absolute():
-        video_path = PROJECT_ROOT / video_path
-    video_path = video_path.resolve(strict=False)
-    if video_path.is_symlink() or not video_path.is_file():
-        raise RuntimeContractError(
-            f"Windows Core preview video file is unavailable: {video_path}"
-        )
+    video_path = _preview_video(video_source)
+    if video_path is None:
+        from classes.xplane_stream import check_local_lab
+
+        try:
+            check_local_lab(config)
+        except ValueError as exc:
+            raise RuntimeContractError(str(exc)) from exc
+        if config.get("FOLLOWER_CIRCUIT_BREAKER") is not True:
+            raise RuntimeContractError("Local RTSP requires FOLLOWER_CIRCUIT_BREAKER=true")
     dashboard_host = _loopback_host(
         dashboard.get("HOST", "127.0.0.1"),
         "dashboard HOST",
@@ -330,7 +355,7 @@ def _runtime_settings() -> dict[str, Any]:
             "Streaming.HTTP_STREAM_PORT",
         ),
         "session_user_file": str(session_user_file),
-        "video_path": str(video_path),
+        "video_path": str(video_path) if video_path is not None else None,
         "dashboard_host": dashboard_host,
         "dashboard_port": _parse_port(dashboard.get("PORT", 3040), "dashboard PORT"),
     }
@@ -722,6 +747,8 @@ def _start_locked(args: argparse.Namespace) -> int:
     log_directory = RUNTIME_LOG_ROOT / run_id
     log_directory.mkdir(parents=True, exist_ok=False)
     environment = os.environ.copy()
+    if settings["video_path"] is None:
+        environment["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp"
     environment.update(
         {
             "PIXEAGLE_RUN_ID": run_id,
@@ -765,7 +792,7 @@ def _start_locked(args: argparse.Namespace) -> int:
     print(f"Dashboard: http://{settings['dashboard_host']}:{settings['dashboard_port']}")
     print(f"Backend:   http://{settings['backend_host']}:{settings['backend_port']}")
     print(f"Logs:      {log_directory}")
-    print("PX4/MAVLink sidecars: not started (local bundled-video lab)")
+    print("PX4/MAVLink sidecars: not started (local video lab)")
     return 0
 
 

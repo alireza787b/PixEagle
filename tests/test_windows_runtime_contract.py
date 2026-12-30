@@ -589,3 +589,44 @@ def test_existing_venv_identity_must_be_supported_x64_and_isolated(
     )
     with pytest.raises(module.SetupError, match="not an x64"):
         module._venv_interpreter_identity()
+
+
+@pytest.mark.parametrize("bad_url", [
+    "rtsp://127.0.0.1.other:8554/main",
+    "rtsp://127.0.0.1:8554/main?secret=x",
+    "rtsp://user:pw@127.0.0.1:8554/main",
+    "rtsp://127.0.0.1:65536/main",
+    "rtsp://127.0.0.1:0/main",
+    "rtsp://127.0.0.1:8554/../main",
+    "rtsp://127.0.0.1:8554/main\n",
+    "http://127.0.0.1:8554/main",
+    "rtsp://172.20.16.1:8554/main",
+    None,
+])
+def test_preview_rejects_nonlocal_or_ambiguous_rtsp(bad_url):
+    module = _load_runtime_module()
+    with pytest.raises(module.RuntimeContractError, match="RTSP_URL"):
+        module._preview_video({"VIDEO_SOURCE_TYPE": "RTSP_OPENCV", "RTSP_URL": bad_url})
+
+
+def test_local_rtsp_requires_tcp_and_command_inhibit(monkeypatch):
+    module = _load_runtime_module()
+    video = {
+        "VIDEO_SOURCE_TYPE": "RTSP_OPENCV",
+        "RTSP_URL": "rtsp://127.0.0.1:9554/forward_1",
+        "USE_GSTREAMER": False,
+        "RTSP_PROTOCOL": "tcp",
+    }
+    config = module.yaml.safe_load(module.DEFAULT_CONFIG_FILE.read_text(encoding="utf-8"))
+    config["VideoSource"] = video
+    config["Streaming"].update(API_AUTH_MODE="browser_session", API_SESSION_USER_FILE="users.json")
+    monkeypatch.setattr(module, "_read_yaml_config", lambda: config)
+    monkeypatch.setattr(module, "_read_dashboard_env", lambda: {})
+    monkeypatch.setattr(module, "_validate_browser_session_user_file", lambda _: Path("users.json"))
+    assert module._runtime_settings()["video_path"] is None
+    config["FOLLOWER_CIRCUIT_BREAKER"] = False
+    with pytest.raises(module.RuntimeContractError, match="CIRCUIT_BREAKER"):
+        module._runtime_settings()
+    for change in ({"RTSP_PROTOCOL": "udp"}, {"USE_GSTREAMER": True}):
+        with pytest.raises(module.RuntimeContractError, match="RTSP_PROTOCOL"):
+            module._preview_video({**video, **change})

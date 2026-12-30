@@ -67,7 +67,7 @@ function Write-Banner {
     Write-Host "                          |___/         " -ForegroundColor Cyan
     Write-Host "========================================================================" -ForegroundColor Cyan
     Write-Host "          PixEagle Windows x64 Core Preview" -ForegroundColor White
-    Write-Host "          Local bundled-video lab runtime" -ForegroundColor Gray
+    Write-Host "          Local video lab runtime" -ForegroundColor Gray
     Write-Host "========================================================================" -ForegroundColor Cyan
     Write-Host ""
 }

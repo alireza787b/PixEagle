@@ -2912,3 +2912,56 @@ def test_gstreamer_schema_ranges_accept_defaults_and_match_runtime_contract():
         "faster",
         "fast",
     ]
+
+
+def test_xplane_profile_preserves_login_and_file_and_conceals_previous_url(tmp_path):
+    path = tmp_path / "config.yaml"
+    url = "rtsp://127.0.0.1:9654/alia-forward"
+    args = ("--profile", "xplane_stream", "--rtsp-url", url)
+    refused = _run_profile(*args, config_path=path)
+    assert refused.returncode == 2 and "authenticated" in refused.stderr
+    assert not path.exists()
+    before = _read_yaml(DEFAULT_CONFIG)
+    before["Streaming"].update(API_AUTH_MODE="browser_session", API_SESSION_USER_FILE="users.json")
+    before["VideoSource"]["RTSP_URL"] = "rtsp://secret@camera/feed"
+    before["FOLLOWER_CIRCUIT_BREAKER"] = False
+    path.write_text(yaml.safe_dump(before), encoding="utf-8")
+    original = path.read_bytes()
+    dry = _run_profile(*args, "--dry-run", config_path=path)
+    assert dry.returncode == 0 and path.read_bytes() == original
+    assert "secret@camera" not in dry.stdout
+    result = _run_profile(*args, config_path=path)
+    assert result.returncode == 0, result.stderr
+    assert "secret@camera" not in result.stdout
+    assert next(tmp_path.glob("config.yaml.backup.*")).read_bytes() == original
+    before["VideoSource"].update(VIDEO_SOURCE_TYPE="RTSP_OPENCV", RTSP_URL=url,
+                                 RTSP_PROTOCOL="tcp", USE_GSTREAMER=False)
+    before["FOLLOWER_CIRCUIT_BREAKER"] = True
+    assert _read_yaml(path) == before
+
+
+def test_xplane_url_boundary():
+    from classes.xplane_stream import valid_playback_url
+
+    assert valid_playback_url("rtsp://172.20.16.1:8554/main", loopback_only=False)
+    assert not valid_playback_url("rtsp://203.0.113.1:8554/main", loopback_only=False)
+    assert not valid_playback_url("rtsp://0172.20.16.1:8554/main", loopback_only=False)
+
+@pytest.mark.parametrize(("section", "key", "value"), [
+    ("Streaming", "ENABLE_STREAMING", False),
+    ("Streaming", "ALLOW_UNAUTHENTICATED_MEDIA_STREAMING", True),
+    ("Streaming", "API_SESSION_USER_FILE", ""),
+    ("Streaming", "HTTP_STREAM_HOST", "0.0.0.0"),
+    ("GimbalTracker", "ENABLED", True),
+    ("GStreamer", "ENABLE_GSTREAMER_STREAM", True),
+    ("MAVLink", "MAVLINK_HOST", "192.168.0.1"),
+    ("PX4", "SYSTEM_ADDRESS", "serial:///dev/ttyUSB0:57600"),
+])
+def test_xplane_refuses_incompatible_settings(section, key, value):
+    from classes.xplane_stream import check_local_lab
+
+    config = _read_yaml(DEFAULT_CONFIG)
+    config["Streaming"].update(API_AUTH_MODE="browser_session", API_SESSION_USER_FILE="users.json")
+    config[section][key] = value
+    with pytest.raises(ValueError):
+        check_local_lab(config)

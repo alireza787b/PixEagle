@@ -862,7 +862,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         _require_supported_host()
         os.chdir(PROJECT_ROOT)
         print("PixEagle Windows x64 Core preview setup")
-        print("Scope: bundled-video local lab; AI, services, and flight are excluded")
+        print("Scope: local video lab; AI, services, and flight are excluded")
         _validate_python_policy()
         node, npm = _ensure_node_toolchain()
         if _runtime_active():
