@@ -176,7 +176,7 @@ function Test-PathEntry {
     try {
         Get-Item -LiteralPath $Path -Force -ErrorAction Stop | Out-Null
         return $true
-    } catch {
+    } catch [System.Management.Automation.ItemNotFoundException] {
         return $false
     }
 }
@@ -381,6 +381,8 @@ function Test-Prerequisites {
 }
 
 function Stop-OwnedRuntimeForUpdate {
+    $statePath = Join-Path $InstallDir ".pixeagle_runtime\windows\runtime.json"
+    if (-not (Test-PathEntry -Path $statePath)) { return }
     $python = Get-PixEagleVenvPython
     $controller = Join-Path $InstallDir "scripts\windows\runtime.py"
     if (-not (Test-Path -LiteralPath $python -PathType Leaf) -or
@@ -513,6 +515,7 @@ function Install-OrUpdate {
                     Write-Info "Preserving the current config defaults before update..."
                     if (-not (Stage-PreUpdateDefaults)) {
                         Write-Error "Update stopped before changing the source checkout"
+                        Write-Info "If setup was interrupted, run .\scripts\init.bat in this checkout first."
                         throw "Could not preserve pre-update defaults"
                     }
 

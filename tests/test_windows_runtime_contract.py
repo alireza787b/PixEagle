@@ -230,6 +230,26 @@ def test_setup_runs_npm_from_directory_with_spaces(tmp_path):
     assert result.returncode == 17
 
 
+def test_setup_can_repair_missing_dependencies_only_without_receipt(tmp_path, monkeypatch):
+    module = _load_setup_module()
+    monkeypatch.setattr(module, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(module, "VENV_PYTHON", Path(sys.executable))
+    monkeypatch.setattr(
+        module, "_run",
+        lambda *args, **kwargs: subprocess.CompletedProcess(
+            [], 1, "", "ModuleNotFoundError: psutil"
+        ),
+    )
+    assert module._runtime_active() is False
+    receipt = tmp_path / ".pixeagle_runtime/windows/runtime.json"
+    receipt.parent.mkdir(parents=True)
+    receipt.write_text("{}", encoding="ascii")
+    with pytest.raises(module.SetupError, match="psutil"):
+        module._runtime_active()
+    with pytest.raises(module.SetupError, match="before setup acquired"):
+        module._assert_no_runtime_receipt()
+
+
 def test_setup_consumes_exact_staged_config_baseline(tmp_path, monkeypatch):
     module = _load_setup_module()
     configs = tmp_path / "configs"

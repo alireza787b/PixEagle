@@ -762,9 +762,23 @@ def _ensure_dashboard_environment() -> None:
     print(f"   [OK] Dashboard environment {completed.stdout.strip()}")
 
 
-def _runtime_active() -> bool:
-    if not VENV_PYTHON.is_file() or not RUNTIME_CONTROLLER.is_file():
+def _runtime_receipt_exists() -> bool:
+    state_file = PROJECT_ROOT / ".pixeagle_runtime" / "windows" / "runtime.json"
+    try:
+        state_file.lstat()
+    except FileNotFoundError:
         return False
+    return True
+
+
+def _runtime_active() -> bool:
+    # An interrupted pip install may leave the interpreter without psutil or
+    # PyYAML. Never import runtime dependencies just to prove a missing receipt.
+    # Setup checks again after acquiring the shared lifecycle lock.
+    if not _runtime_receipt_exists():
+        return False
+    if not VENV_PYTHON.is_file() or not RUNTIME_CONTROLLER.is_file():
+        raise SetupError("a Windows runtime receipt exists but cannot be validated")
     completed = _run(
         [VENV_PYTHON, RUNTIME_CONTROLLER, "status", "--quiet"],
         capture=True,
@@ -782,8 +796,7 @@ def _runtime_active() -> bool:
 
 
 def _assert_no_runtime_receipt() -> None:
-    state_file = PROJECT_ROOT / ".pixeagle_runtime" / "windows" / "runtime.json"
-    if os.path.lexists(state_file):
+    if _runtime_receipt_exists():
         raise SetupError(
             "a Windows runtime became active before setup acquired the lifecycle "
             "lock; no dependencies or config were changed"
