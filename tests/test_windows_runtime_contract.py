@@ -190,7 +190,7 @@ def test_bootstrap_accepts_supported_python_launcher_without_exiting_shell():
     assert '[pscustomobject]@{ Command = "python.exe"; Prefix = @() }' in bootstrap
     assert "sys.version_info[:2] in {(3, 11), (3, 12)}" in bootstrap
     assert "supported_arch" in bootstrap
-    assert 'struct.calcsize("P") * 8 == 64' in bootstrap
+    assert "struct.calcsize('P') * 8 == 64" in bootstrap
     assert "struct.calcsize('P')*8 == 64" in batch_bootstrap
     assert "python --version" not in bootstrap
     assert "legacyInitScript" not in bootstrap
@@ -207,20 +207,27 @@ def test_bootstrap_accepts_supported_python_launcher_without_exiting_shell():
 
 def test_setup_wraps_npm_cmd_with_the_windows_command_processor():
     module = _load_setup_module()
-    source = SETUP_PATH.read_text(encoding="utf-8")
-
-    command = module._npm_command("npm", "ci")
+    npm = r"C:\Program Files\nodejs\npm.cmd"
+    command = module._npm_command(npm, "ci")
     if os.name == "nt":
-        assert command[1:4] == ["/d", "/s", "/c"]
-        assert "npm" in command[4]
-        assert "ci" in command[4]
+        assert command[1:] == ["/d", "/s", "/c", "call", npm, "ci"]
+        with pytest.raises(module.SetupError, match="unsupported command"):
+            module._npm_command(r"C:\unsafe&path\npm.cmd", "ci")
     else:
-        assert command == ["npm", "ci"]
-    assert 'os.environ.get("COMSPEC")' in source
-    assert "subprocess.list2cmdline" in source
-    assert '"/d"' in source
-    assert '"/s"' in source
-    assert '"/c"' in source
+        assert command == [npm, "ci"]
+
+
+@pytest.mark.skipif(os.name != "nt", reason="cmd.exe argument handling")
+def test_setup_runs_npm_from_directory_with_spaces(tmp_path):
+    module = _load_setup_module()
+    npm = tmp_path / "Program Files" / "nodejs" / "npm.cmd"
+    npm.parent.mkdir(parents=True)
+    npm.write_text("@echo %1 %2\n@exit /b 17\n", encoding="ascii")
+    result = module._run(
+        module._npm_command(str(npm), "run", "build"), capture=True, check=False
+    )
+    assert result.stdout.strip() == "run build"
+    assert result.returncode == 17
 
 
 def test_setup_consumes_exact_staged_config_baseline(tmp_path, monkeypatch):

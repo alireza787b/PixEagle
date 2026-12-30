@@ -461,14 +461,12 @@ def _npm_command(npm: str, *arguments: str) -> list[str]:
     command_processor = os.environ.get("COMSPEC") or shutil.which("cmd.exe")
     if not command_processor:
         raise SetupError("Windows command processor is unavailable for npm")
-    npm_command_line = subprocess.list2cmdline([npm, *arguments])
-    return [
-        command_processor,
-        "/d",
-        "/s",
-        "/c",
-        npm_command_line,
-    ]
+    # Keep argv separate so subprocess quotes the path exactly once. Starting
+    # with CALL keeps cmd /s from stripping the quotes around Program Files.
+    # CALL reparses shell metacharacters, so refuse unsafe path expansions.
+    if any(char in npm for char in '%!&|<>^"\r\n'):
+        raise SetupError("npm path contains unsupported command characters")
+    return [command_processor, "/d", "/s", "/c", "call", npm, *arguments]
 
 
 def _ensure_node_toolchain() -> tuple[str, str]:
@@ -853,6 +851,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("PixEagle Windows x64 Core preview setup")
         print("Scope: bundled-video local lab; AI, services, and flight are excluded")
         _validate_python_policy()
+        node, npm = _ensure_node_toolchain()
         if _runtime_active():
             if args.stop_runtime:
                 print("   [*] Stopping the exact receipt-owned runtime")
@@ -867,7 +866,6 @@ def main(argv: Sequence[str] | None = None) -> int:
             _ensure_venv()
             _ensure_python_dependencies(args.force_python)
             _ensure_dashboard_environment()
-            node, npm = _ensure_node_toolchain()
             if not DASHBOARD_CONTRACT.is_file():
                 raise SetupError("shared dashboard contract helper is missing")
             _ensure_dashboard_dependencies(node, npm, args.force_dashboard)
