@@ -23,7 +23,17 @@ $acl = if ($Directory) {
 } else {
     [System.Security.AccessControl.FileSecurity]::new()
 }
-$acl.SetOwner($currentSid)
+# An owner can set the DACL without WRITE_OWNER. Secondary NTFS drives
+# commonly grant Modify only, so avoid requesting a redundant owner change.
+$ownerSection = [System.Security.AccessControl.AccessControlSections]::Owner
+$previous = if ($PSVersionTable.PSEdition -eq "Core") {
+    [System.IO.FileSystemAclExtensions]::GetAccessControl($item, $ownerSection)
+} else {
+    $item.GetAccessControl($ownerSection)
+}
+if ($previous.GetOwner([System.Security.Principal.SecurityIdentifier]) -ne $currentSid) {
+    $acl.SetOwner($currentSid)
+}
 $acl.SetAccessRuleProtection($true, $false)
 $rule = if ($Directory) {
     [System.Security.AccessControl.FileSystemAccessRule]::new(

@@ -123,7 +123,17 @@ function Set-OwnerOnlyFileAcl {
     }
 
     $acl = [System.Security.AccessControl.FileSecurity]::new()
-    $acl.SetOwner($currentSid)
+    # A user who owns a file may have WRITE_DAC but not WRITE_OWNER.
+    $file = [System.IO.FileInfo]::new($Path)
+    $ownerSection = [System.Security.AccessControl.AccessControlSections]::Owner
+    $previous = if ($PSVersionTable.PSEdition -eq "Core") {
+        [System.IO.FileSystemAclExtensions]::GetAccessControl($file, $ownerSection)
+    } else {
+        $file.GetAccessControl($ownerSection)
+    }
+    if ($previous.GetOwner([System.Security.Principal.SecurityIdentifier]) -ne $currentSid) {
+        $acl.SetOwner($currentSid)
+    }
     $acl.SetAccessRuleProtection($true, $false)
     $rule = [System.Security.AccessControl.FileSystemAccessRule]::new(
         $currentSid,
@@ -135,7 +145,6 @@ function Set-OwnerOnlyFileAcl {
     # SeSecurityPrivilege and offers no evidence of owner-only access.
     $sections = [System.Security.AccessControl.AccessControlSections]'Owner, Access'
     if ($PSVersionTable.PSEdition -eq "Core") {
-        $file = [System.IO.FileInfo]::new($Path)
         [System.IO.FileSystemAclExtensions]::SetAccessControl($file, $acl)
         $verifiedAcl = [System.IO.FileSystemAclExtensions]::GetAccessControl($file, $sections)
     } else {

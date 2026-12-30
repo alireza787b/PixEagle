@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -111,12 +112,27 @@ def test_credential_acl_helper_secures_directory_and_file(tmp_path, shell):
     protected = tmp_path / "test credentials"
     protected.mkdir()
     account = protected / "account.json"
-    account.write_text("{}\n", encoding="ascii")
     helper = REPO_ROOT / "scripts/windows/secure-file.ps1"
+    command = [shell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(helper), "-Path"]
+    # Elevated runners can create directories owned by Administrators.
+    # Establish the expected user owner before narrowing this fixture's ACL.
+    subprocess.run(
+        [*command, str(protected), "-Directory"], check=True, capture_output=True, timeout=30
+    )
+    # A default secondary NTFS volume often grants Modify without WRITE_OWNER.
+    # Restrict only this disposable fixture, leaving the test runner unchanged.
+    identity = subprocess.check_output(["whoami.exe", "/user", "/fo", "csv", "/nh"])
+    sid = re.search(rb"S-1-[0-9-]+", identity).group().decode("ascii")
+    subprocess.run(
+        ["icacls.exe", str(protected), "/inheritance:r", "/grant:r", f"*{sid}:(OI)(CI)M"],
+        check=True,
+        capture_output=True,
+        timeout=30,
+    )
+    account.write_text("{}\n", encoding="ascii")
     for args in ([str(protected), "-Directory"], [str(account)]):
         result = subprocess.run(
-            [shell, "-NoProfile", "-ExecutionPolicy", "Bypass",
-             "-File", str(helper), "-Path", *args],
+            [*command, *args],
             capture_output=True,
             text=True,
             timeout=30,
