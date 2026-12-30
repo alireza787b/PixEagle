@@ -43,76 +43,50 @@ The preview shows simulated flight, not a released hardware integration.
 
 ## Quick Start
 
+| I want to… | Start here |
+| --- | --- |
+| Try tracking on Linux or prepare for PX4 simulation | [Linux or Ubuntu on Windows](#linux) |
+| Try video tracking in Windows PowerShell | [Windows 11 Core preview](docs/WINDOWS_SETUP.md) |
+| Run a simulator | [PX4 software-in-the-loop (SITL)](docs/drone-interface/04-infrastructure/sitl-setup.md) or [Windows X-Plane 12 lab](docs/WINDOWS_SITL_XPLANE.md) |
+
 ### Linux
 
-**Maintained guided-bootstrap architectures:** Debian-family Linux on x86_64
-or ARM64. The one-line path follows the current `main` branch and is intended
-for evaluation, education, and development.
+Use a Debian-family Linux terminal (x86_64 or ARM64). On Windows, open
+[Ubuntu in WSL 2](docs/INSTALLATION.md#ubuntu-on-windows) and run the same steps there.
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/alireza787b/PixEagle/main/install.sh | bash
-```
+1. **Install once.** This downloads the current `main` branch for a local lab.
 
-For the shortest first run:
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/alireza787b/PixEagle/main/install.sh | bash
+   ```
 
-1. Press Enter for the recommended Core profile and displayed optional defaults.
-2. At dashboard access, enter `l` for this computer only, or press Enter for
-   the displayed network address.
-3. Press Enter at the login prompts to use `admin/admin`.
-4. Open the URL printed by setup, sign in, and select a target. Fresh installs
-   use the bundled video; updates preserve the configured source.
+2. Choose **Core**. Allow required packages. Skip optional builds, services and
+   startup extras. Accept the browser demo, type `l` (lowercase L) for this
+   computer only and choose a private login.
+3. Open the printed address, usually [127.0.0.1:3040](http://127.0.0.1:3040).
+   Sign in and draw a box around a moving object. The first run uses a looping
+   video with flight commands blocked. No aircraft is needed.
 
-Re-running the installer updates and repairs in place. It preserves an existing
-dashboard account and service/boot policy instead of repeating those setup
-prompts or silently changing them.
+**Next time**, open a terminal and run `cd ~/PixEagle`. Pick one action.
 
-The included-video lab calculates follower command intents but cannot publish
-PX4 commands. Network access is for temporary trusted lab networks; choose
-`l` on an untrusted host. `admin/admin` is a beginner lab default, not a
-deployment credential. Use the
-[Production Remote Runbook](docs/setup/production-remote-reverse-proxy.md)
-before public or operational exposure.
+| Action | Command |
+| --- | --- |
+| Start the local lab | `make quick-browser-demo LAN_HOST=127.0.0.1` |
+| Check or stop it | `make status` or `make stop` |
+| Repair the current version | `make repair` |
+| Update a clean branch and repair dependencies | `make update` |
 
-For a camera or robot without an aircraft, use
-[camera-only setup](docs/setup/setup-profiles.md#camera-only-operation).
-You can add [MDS pairing](docs/integration/pix-mds-camera/README.md) later.
-
-Need Full AI, CUDA/Jetson, Raspberry Pi, GStreamer, services, repair, or secure
-remote access? Continue with the
-[Installation Guide](docs/INSTALLATION.md) and
-[Setup Profiles](docs/setup/setup-profiles.md).
+Stop before maintenance. Start again afterward. Updates preserve your account
+and configured video source. See the [Installation Guide](docs/INSTALLATION.md)
+for services, Raspberry Pi, Full AI and production guidance.
 
 ### Windows 11
 
-**Experimental Core local preview:** bundled video, classic tracking,
-and an authenticated loopback dashboard. The launcher leaves the optional
-PX4 sidecars stopped. Use the preview on an isolated video-only bench. Linux
-is the maintained deployment platform.
+Try the [Experimental Core local preview](docs/WINDOWS_SETUP.md) for video.
+Linux is the maintained deployment platform. For PX4 use Ubuntu in WSL 2.
+Run only one PixEagle dashboard at a time.
 
-Install Git for Windows, CPython 3.11 or 3.12 x64, and Node.js 24 first. See the
-[Windows Preview Guide](docs/WINDOWS_SETUP.md#prerequisites) for exact
-requirements, then open PowerShell:
-
-```powershell
-$env:PIXEAGLE_ENABLE_EXPERIMENTAL_WINDOWS = "1"
-irm https://raw.githubusercontent.com/alireza787b/PixEagle/main/install.ps1 | iex
-cd "$HOME\PixEagle"
-.\scripts\run.bat
-```
-
-Press Enter during first setup to keep `admin/admin`, then open
-`http://127.0.0.1:3040`. Stop the preview with:
-
-```powershell
-.\scripts\stop.bat
-```
-
-Status, restart, media verification, repair behavior, and current limitations
-are documented in the [Windows Preview Guide](docs/WINDOWS_SETUP.md).
-
-For PX4 simulation on Windows or macOS, use the Linux PixEagle runtime in an
-Ubuntu WSL 2 distribution, Linux VM, or remote Linux host. Keep PixEagle and
-the simulator together for the first run. [Simulation host setup](docs/INSTALLATION.md#choose-a-host-for-px4-simulation)
+For a standalone camera or MDS companion, see [camera-only setup](docs/setup/setup-profiles.md#camera-only-operation).
 
 ## What PixEagle Provides
 

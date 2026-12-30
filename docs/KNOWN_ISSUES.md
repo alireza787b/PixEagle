@@ -4,6 +4,13 @@ This file tracks verified, user-facing issues that are not fully solved yet.
 
 ## Open Items
 
+### Windows browser playback and simulator capture
+
+If Auto stays blank after login, select WebSocket. A headless Edge test
+showed no video in Auto during a short check. WebSocket displayed frames.
+[Simulator capture](WINDOWS_SITL_XPLANE.md) remained unready in a disconnected
+remote session. Check the visible simulator window and publisher separately.
+
 ### 1) OSD still too heavy on Jetson Nano in some real-time cases
 - **Status**: Open
 - **Observed**: Video becomes noticeably choppy when OSD is enabled, while OSD off is smooth.

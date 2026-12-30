@@ -35,8 +35,8 @@ Welcome to the PixEagle documentation. This guide will help you find the informa
 | [Service Management](SERVICE_MANAGEMENT.md) | systemd + tmux production operations |
 | [Troubleshooting](TROUBLESHOOTING.md) | Common issues and solutions |
 | [Known Issues / TODO](KNOWN_ISSUES.md) | Verified open issues being tracked |
-| [Native Windows x64 Core Preview](WINDOWS_SETUP.md) | Opt-in authenticated loopback bundled-video candidate; native CI passed, clean-host operator evidence pending |
-| [Windows/X-Plane SITL Disposition](WINDOWS_SITL_XPLANE.md) | Unmaintained path warning and requirements for any future maintained workflow |
+| [Windows 11 Core preview](WINDOWS_SETUP.md) | Install, start, update and repair the local video lab |
+| [Windows X-Plane 12 and PX4 SITL](WINDOWS_SITL_XPLANE.md) | Experimental ALIA camera and passive telemetry checks in WSL 2 |
 
 ---
 

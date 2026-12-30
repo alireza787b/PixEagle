@@ -37,6 +37,11 @@ path instead. It does not automatically cross from a failed configured
 GStreamer path to OpenCV during the same open attempt. The active OpenCV build
 must report `GStreamer: YES` before selecting the GStreamer path.
 
+For [X-Plane Stream](../../WINDOWS_SITL_XPLANE.md), use `RTSP_OPENCV`.
+On Linux, set `export OPENCV_FFMPEG_CAPTURE_OPTIONS='rtsp_transport;tcp'`
+in the launch shell to force TCP with FFmpeg. The Windows preview sets it
+when starting this input.
+
 ## Protocol Selection
 
 | Protocol | Pros | Cons | Use When |
