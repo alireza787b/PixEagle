@@ -2208,6 +2208,15 @@ def test_px4_sih_workflow_is_opt_in_and_uploads_artifacts():
     assert "Normal pull-request CI does not run this workflow." in workflow
 
 
+def test_px4_sih_workflow_installs_yaml_for_the_profile_interpreter():
+    workflow = SIH_WORKFLOW.read_text(encoding="utf-8")
+    setup = workflow.index("uses: actions/setup-python@")
+    install = re.search(r"run: python -m pip install PyYAML==\d+\.\d+\.\d+", workflow)
+    assert install is not None
+    run = workflow.index('PYTHON_BIN=python "${cmd[@]}"')
+    assert setup < install.start() < run
+
+
 def test_makefile_exposes_opt_in_sih_targets():
     makefile = MAKEFILE.read_text(encoding="utf-8")
 

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Install PyYAML in the PX4 SIH workflow so a clean runner can load the
+  follower command schema during validation.
+
 ## Version 7.7.0 (2026-12-29) - Camera-only operation and MDS station access
 
 - Give camera-only setups a stable installation ID shared by media and the
