@@ -27,6 +27,8 @@
 *.yml text eol=lf
 *.json text eol=lf
 *.toml text eol=lf
+# Sourced by Bash, including when WSL reads a Git for Windows checkout.
+/scripts/setup/*.env text eol=lf
 
 # Unified-diff context preserves upstream indentation and blank lines.
 /native/px4/patches/*.patch text eol=lf -whitespace
