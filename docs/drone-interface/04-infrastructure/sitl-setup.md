@@ -5,7 +5,7 @@
 For [parked ALIA video and telemetry](../../XPLANE_PX4.md), use the separate lab guide. The checks below cover formal validation.
 
 Software-in-the-loop (SITL) runs PX4 on your computer. Use a dedicated
-[Linux or Ubuntu WSL 2 lab](../../../README.md#linux). Disconnect aircraft
+[Linux or Ubuntu WSL 2 lab](../../LINUX_SETUP.md). Disconnect aircraft
 and radio links. Keep the vehicle disarmed and Following off.
 
 In the Linux terminal, check the plan first.

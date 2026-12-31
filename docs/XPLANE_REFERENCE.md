@@ -44,7 +44,7 @@ release pages below. Stream also provides `SHA256SUMS`. Stop if a hash differs.
 
 | Release | Role in this lab |
 | --- | --- |
-| [PixEagle 7.8.0](https://github.com/alireza787b/PixEagle/releases/tag/v7.8.0) | Native Windows video preview or Ubuntu on WSL 2 for PX4. |
+| [PixEagle 7.8.1](https://github.com/alireza787b/PixEagle/releases/tag/v7.8.1) | Native Windows video preview or Ubuntu on WSL 2 for PX4. |
 | [PX4-XPlane 4.6.0](https://github.com/alireza787b/px4xplane/releases/tag/v4.6.0) | Includes ALIA FPV. The matching source tag provides the optional local router launcher. |
 | [X-Plane Stream 0.2.0 beta 4](https://github.com/alireza787b/xplane-stream/releases/tag/v0.2.0-beta.4) | Local RTSP video with the Windows inactive-desktop check. |
 | [QGroundControl 5.1.5](https://github.com/mavlink/qgroundcontrol/releases/tag/v5.1.5) | Passive TCP monitor only. Earlier screenshots used PixEagle-QGroundControl Daily. |

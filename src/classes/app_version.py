@@ -1,3 +1,3 @@
 """Central project version definition."""
 
-PIXEAGLE_VERSION = "7.8.0"
+PIXEAGLE_VERSION = "7.8.1"

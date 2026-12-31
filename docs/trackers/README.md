@@ -24,6 +24,9 @@ The tracker system provides the visual perception layer of PixEagle, detecting a
 
 ## Available Trackers
 
+- **Classic** · Draw a box around one object. [CSRT](02-reference/csrt-tracker.md) tracks it without needing to know what it is. Try it with [the sample video](../FIRST_TRACK.md).
+- **AI** · [SmartTracker](02-reference/smart-tracker.md) can detect, label and track several objects at once. Choose Full AI and [add a model](../MODEL_SETUP.md) trained to recognize the objects you want.
+
 ### Classic Trackers (OpenCV/dlib)
 
 | Tracker | Speed | Use Case |

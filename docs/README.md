@@ -2,23 +2,34 @@
 
 ## Start here
 
-| First task | Guide |
-| --- | --- |
-| Track an object in a sample video | [Windows 11](WINDOWS_SETUP.md) or [Linux](../README.md#linux) |
-| See a live simulator camera | [X-Plane 12 on Windows](WINDOWS_SITL_XPLANE.md) |
-| Add simulated aircraft data | [PX4 and QGroundControl](XPLANE_PX4.md) |
+1. Install PixEagle on [Linux](LINUX_SETUP.md), [Mac with Ubuntu](LINUX_SETUP.md#on-a-mac) or [Windows 11](WINDOWS_SETUP.md).
+2. [Track your first object in the sample video](FIRST_TRACK.md).
 
-[Windows help](WINDOWS_MAINTENANCE.md) · [X-Plane troubleshooting](XPLANE_REFERENCE.md) · [Main README](../README.md) · [Changelog](../CHANGELOG.md)
+[Windows setup help](WINDOWS_MAINTENANCE.md) · [Main README](../README.md) · [Changelog](../CHANGELOG.md)
+
+## Simulation
+
+- **X-Plane 12** · [Send the ALIA camera to PixEagle with X-Plane Stream](WINDOWS_SITL_XPLANE.md), then [add PX4 telemetry with PX4-XPlane and QGroundControl](XPLANE_PX4.md). [Versions and troubleshooting](XPLANE_REFERENCE.md)
+- **Gazebo** · [Run the Ubuntu training session](followers/05-development/ubuntu-training-platform.md) or [connect the simulated camera](video/02-input-sources/gazebo-camera.md).
+
+[Software-in-the-loop (SITL) validation](drone-interface/04-infrastructure/sitl-setup.md)
+
+### QGroundControl preview
+
+**Coming soon** · Select a target in the video directly inside QGroundControl.
+This [development preview](assets/training/pixeagle-qgc-gazebo-sitl.png) uses a custom build in Gazebo.
+The [public QGroundControl lab](XPLANE_PX4.md#qgroundcontrol-on-the-simulator-host) supports monitoring only.
+[Release status](PROJECT-USE-AND-RELEASE.md#customized-qgroundcontrol-integration)
 
 ## Reference by topic
 
-[Video and cameras](video/README.md) · [Flight simulator validation](drone-interface/04-infrastructure/sitl-setup.md) · [PX4 interface](drone-interface/README.md) · [Trackers](#tracker-system) · [Followers](#follower-system) · [Developer documentation](#developer-documentation)
+[Video and cameras](video/README.md) · [Simulation](#simulation) · [PX4 interface](drone-interface/README.md) · [Trackers](#tracker-system) · [Followers](#follower-system) · [Developer documentation](#developer-documentation)
 
 ## Setup and deployment
 
 | Guide | Description |
 |-------|-------------|
-| [Installation Guide](INSTALLATION.md) | Detailed installation instructions |
+| [Installation Guide](INSTALLATION.md) | Advanced Linux options, [updates and repairs](INSTALLATION.md#running-pixeagle) |
 | [Local Follower Test](drone-interface/06-development/follower-command-preview.md) | Included-video tracker/follower test with no PX4/MAVSDK publication |
 | [Detection Model Catalog](MODEL_CATALOG.md) | Supported baselines and reviewed aerial, maritime, aircraft, and small-object candidates |
 | [Model Setup](MODEL_SETUP.md) | Trusted local detect/OBB model setup and readiness proof |
@@ -45,7 +56,6 @@
 | [OpenCV GStreamer](OPENCV_GSTREAMER.md) | Building OpenCV with GStreamer support |
 | [QGC Network JPEG Receiver Test](video/04-streaming/qgc-windows-receiver-test.md) | Receiver bench, Windows client media prerequisites and evidence boundaries |
 | [Gimbal Simulator](gimbal_simulator.md) | Testing gimbal functionality |
-| [Ubuntu Simulator Training](followers/05-development/ubuntu-training-platform.md) | Beginner menu, headless profiles and exact qualification scope |
 | [Companion Runtime Contract](architecture/companion-runtime-contract.md) | Sidecar ownership, auth, profile, secret, version, and evidence boundaries |
 | [API Exposure Boundary](apis/api-exposure-boundary.md) | Backend bind, CORS, route exposure, and production remote evidence boundary |
 | [API Security Policy](apis/api-security-policy.md) | Default-deny route classification, scopes, CSRF, audit treatment, and enforcement roadmap |
@@ -114,4 +124,4 @@ Key configuration files:
 
 - **Issues**: [GitHub Issues](https://github.com/alireza787b/PixEagle/issues)
 - **Discussions**: [GitHub Discussions](https://github.com/alireza787b/PixEagle/discussions)
-- **Videos**: [YouTube Playlist](https://www.youtube.com/playlist?list=PLVZvZdBQdm_4oain9--ClKioiZrq64-Ky)
+- [PixEagle on YouTube](../README.md#pixeagle-on-youtube) · Watch from day one or browse the full playlist.
