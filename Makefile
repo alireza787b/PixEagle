@@ -37,7 +37,8 @@ DASHBOARD_PORT ?= $(shell bash scripts/lib/ports.sh --dashboard-port "$(CURDIR)/
 BACKEND_PORT ?= $(shell bash scripts/lib/ports.sh --backend-port "$(CURDIR)/configs/config.yaml" 2>/dev/null || echo 5077)
 MAVLINK2REST_PORT ?= 8088
 WEBSOCKET_PORT ?= 5551
-PYTHON ?= $(if $(wildcard $(CURDIR)/.venv/bin/python),$(CURDIR)/.venv/bin/python,$(if $(wildcard $(CURDIR)/venv/bin/python),$(CURDIR)/venv/bin/python,python3))
+# A wildcard splits absolute paths at spaces. Probe relative to make's working directory.
+PYTHON ?= $(if $(wildcard .venv/bin/python),$(CURDIR)/.venv/bin/python,$(if $(wildcard venv/bin/python),$(CURDIR)/venv/bin/python,python3))
 VIDEO_PROOF_PYTHON ?= python3
 
 # ============================================================================
@@ -170,19 +171,19 @@ binary-download-plan:
 	@bash scripts/setup/download-binaries.sh --all --dry-run
 
 install-tracker-artifacts:
-	@$(PYTHON) scripts/setup/install-tracker-artifacts.py
+	@"$(PYTHON)" scripts/setup/install-tracker-artifacts.py
 
 tracker-artifact-plan:
-	@$(PYTHON) scripts/setup/install-tracker-artifacts.py --dry-run
+	@"$(PYTHON)" scripts/setup/install-tracker-artifacts.py --dry-run
 
 install-dasiamrpn-artifacts:
-	@$(PYTHON) scripts/setup/install-tracker-artifacts.py \
+	@"$(PYTHON)" scripts/setup/install-tracker-artifacts.py \
 		--artifact opencv_dasiamrpn_model \
 		--artifact opencv_dasiamrpn_kernel_r1 \
 		--artifact opencv_dasiamrpn_kernel_cls1
 
 dasiamrpn-artifact-plan:
-	@$(PYTHON) scripts/setup/install-tracker-artifacts.py --dry-run \
+	@"$(PYTHON)" scripts/setup/install-tracker-artifacts.py --dry-run \
 		--artifact opencv_dasiamrpn_model \
 		--artifact opencv_dasiamrpn_kernel_r1 \
 		--artifact opencv_dasiamrpn_kernel_cls1
@@ -190,34 +191,34 @@ dasiamrpn-artifact-plan:
 PROFILE ?= local_dev
 SETUP_PROFILE_ARGS ?=
 setup-profile:
-	@$(PYTHON) scripts/setup/apply-setup-profile.py --profile "$(PROFILE)" $(SETUP_PROFILE_ARGS)
+	@"$(PYTHON)" scripts/setup/apply-setup-profile.py --profile "$(PROFILE)" $(SETUP_PROFILE_ARGS)
 
 qgc-video-profile:
 	@if [ -z "$(GCS_HOST)" ]; then \
 		echo "Usage: make qgc-video-profile GCS_HOST=<ground-station-ip> [GSTREAMER_PORT=5600]"; \
 		exit 2; \
 	fi
-	@$(PYTHON) scripts/setup/apply-setup-profile.py --profile field_qgc_video --gcs-host "$(GCS_HOST)" $(if $(GSTREAMER_PORT),--gstreamer-port "$(GSTREAMER_PORT)")
+	@"$(PYTHON)" scripts/setup/apply-setup-profile.py --profile field_qgc_video --gcs-host "$(GCS_HOST)" $(if $(GSTREAMER_PORT),--gstreamer-port "$(GSTREAMER_PORT)")
 
 check-gstreamer-runtime:
 	@bash scripts/setup/check-gstreamer-runtime.sh
 
 managed-sih-doctor:
-	@$(PYTHON) scripts/setup/check-managed-sih.py
+	@"$(PYTHON)" scripts/setup/check-managed-sih.py
 
 qgc-direct-media-profile:
 	@if [ -z "$(PUBLIC_HOST)" ]; then \
 		echo "Usage: make qgc-direct-media-profile PUBLIC_HOST=<tls-hostname-or-stable-ip> [PUBLIC_ORIGIN=https://host] [QGC_TOKEN_FILE=<0600-json>] [QGC_HANDOFF_FILE=<0600-json>]"; \
 		exit 2; \
 	fi
-	@$(PYTHON) scripts/setup/apply-setup-profile.py --profile qgc_direct_media --public-host "$(PUBLIC_HOST)" $(if $(PUBLIC_ORIGIN),--public-origin "$(PUBLIC_ORIGIN)") $(if $(QGC_TOKEN_FILE),--bearer-token-file "$(QGC_TOKEN_FILE)") $(if $(QGC_HANDOFF_FILE),--qgc-handoff-file "$(QGC_HANDOFF_FILE)") $(if $(QGC_TOKEN_ID),--token-id "$(QGC_TOKEN_ID)") $(if $(QGC_TOKEN_SUBJECT),--token-subject "$(QGC_TOKEN_SUBJECT)") $(if $(filter 1 true TRUE yes YES on ON,$(ROTATE_QGC_TOKEN)),--rotate-qgc-token) $(SETUP_PROFILE_ARGS)
+	@"$(PYTHON)" scripts/setup/apply-setup-profile.py --profile qgc_direct_media --public-host "$(PUBLIC_HOST)" $(if $(PUBLIC_ORIGIN),--public-origin "$(PUBLIC_ORIGIN)") $(if $(QGC_TOKEN_FILE),--bearer-token-file "$(QGC_TOKEN_FILE)") $(if $(QGC_HANDOFF_FILE),--qgc-handoff-file "$(QGC_HANDOFF_FILE)") $(if $(QGC_TOKEN_ID),--token-id "$(QGC_TOKEN_ID)") $(if $(QGC_TOKEN_SUBJECT),--token-subject "$(QGC_TOKEN_SUBJECT)") $(if $(filter 1 true TRUE yes YES on ON,$(ROTATE_QGC_TOKEN)),--rotate-qgc-token) $(SETUP_PROFILE_ARGS)
 
 demo-lan-browser-profile:
 	@if [ -z "$(LAN_HOST)" ]; then \
 		echo "Usage: make demo-lan-browser-profile LAN_HOST=<this-pixeagle-lan-ip-or-hostname>"; \
 		exit 2; \
 	fi
-	@$(PYTHON) scripts/setup/apply-setup-profile.py --profile demo_lan_browser --lan-host "$(LAN_HOST)" $(if $(SESSION_USERNAME),--session-username "$(SESSION_USERNAME)") $(if $(SESSION_ROLE),--session-role "$(SESSION_ROLE)") $(if $(DEMO_USERNAME),--demo-username "$(DEMO_USERNAME)") $(if $(DEMO_ROLE),--demo-role "$(DEMO_ROLE)") $(if $(DEMO_CREDENTIAL_MODE),--demo-credential-mode "$(DEMO_CREDENTIAL_MODE)") $(if $(filter 1 true TRUE yes YES on ON,$(ROTATE_DEMO_CREDENTIALS)),--rotate-demo-credentials) $(if $(filter 1 true TRUE yes YES on ON,$(ROTATE_SESSION_CREDENTIALS)),--rotate-session-credentials) $(SETUP_PROFILE_ARGS)
+	@"$(PYTHON)" scripts/setup/apply-setup-profile.py --profile demo_lan_browser --lan-host "$(LAN_HOST)" $(if $(SESSION_USERNAME),--session-username "$(SESSION_USERNAME)") $(if $(SESSION_ROLE),--session-role "$(SESSION_ROLE)") $(if $(DEMO_USERNAME),--demo-username "$(DEMO_USERNAME)") $(if $(DEMO_ROLE),--demo-role "$(DEMO_ROLE)") $(if $(DEMO_CREDENTIAL_MODE),--demo-credential-mode "$(DEMO_CREDENTIAL_MODE)") $(if $(filter 1 true TRUE yes YES on ON,$(ROTATE_DEMO_CREDENTIALS)),--rotate-demo-credentials) $(if $(filter 1 true TRUE yes YES on ON,$(ROTATE_SESSION_CREDENTIALS)),--rotate-session-credentials) $(SETUP_PROFILE_ARGS)
 
 unsafe-demo-lan-media-profile:
 	@if [ -z "$(LAN_HOST)" ]; then \
@@ -225,7 +226,7 @@ unsafe-demo-lan-media-profile:
 		echo "For a temporary public HTTP bench only, add SETUP_PROFILE_ARGS=--allow-public-http-demo"; \
 		exit 2; \
 	fi
-	@$(PYTHON) scripts/setup/apply-setup-profile.py --profile unsafe_demo_lan_media_only --lan-host "$(LAN_HOST)" $(SETUP_PROFILE_ARGS)
+	@"$(PYTHON)" scripts/setup/apply-setup-profile.py --profile unsafe_demo_lan_media_only --lan-host "$(LAN_HOST)" $(SETUP_PROFILE_ARGS)
 
 quick-browser-demo:
 	@LAN_HOST="$(LAN_HOST)" \
@@ -268,7 +269,7 @@ production-remote-profile:
 		echo "Usage: make production-remote-profile PUBLIC_HOST=<tls-hostname-or-stable-ip> SESSION_USER_FILE=<deployment-user-json> [PUBLIC_ORIGIN=https://host] [CREDENTIAL_HANDOFF_FILE=<0600-json>]"; \
 		exit 2; \
 	fi
-	@$(PYTHON) scripts/setup/apply-setup-profile.py --profile production_remote --public-host "$(PUBLIC_HOST)" --session-user-file "$(SESSION_USER_FILE)" $(if $(PUBLIC_ORIGIN),--public-origin "$(PUBLIC_ORIGIN)") $(if $(CREDENTIAL_HANDOFF_FILE),--credential-handoff-file "$(CREDENTIAL_HANDOFF_FILE)") $(if $(SHOW_GENERATED_PASSWORD),--show-generated-password) $(if $(SESSION_USERNAME),--session-username "$(SESSION_USERNAME)") $(if $(SESSION_ROLE),--session-role "$(SESSION_ROLE)") $(if $(ROTATE_SESSION_CREDENTIALS),--rotate-session-credentials) $(SETUP_PROFILE_ARGS)
+	@"$(PYTHON)" scripts/setup/apply-setup-profile.py --profile production_remote --public-host "$(PUBLIC_HOST)" --session-user-file "$(SESSION_USER_FILE)" $(if $(PUBLIC_ORIGIN),--public-origin "$(PUBLIC_ORIGIN)") $(if $(CREDENTIAL_HANDOFF_FILE),--credential-handoff-file "$(CREDENTIAL_HANDOFF_FILE)") $(if $(SHOW_GENERATED_PASSWORD),--show-generated-password) $(if $(SESSION_USERNAME),--session-username "$(SESSION_USERNAME)") $(if $(SESSION_ROLE),--session-role "$(SESSION_ROLE)") $(if $(ROTATE_SESSION_CREDENTIALS),--rotate-session-credentials) $(SETUP_PROFILE_ARGS)
 
 # ============================================================================
 # Running
@@ -350,26 +351,26 @@ clean:
 	@echo "Clean complete."
 
 test:
-	@PYTHONPATH=src $(PYTHON) -m pytest tests/ -ra --tb=short -m "not sitl and not px4 and not e2e and not hardware and not manual" --strict-config
+	@PYTHONPATH=src "$(PYTHON)" -m pytest tests/ -ra --tb=short -m "not sitl and not px4 and not e2e and not hardware and not manual" --strict-config
 
 phase0-check:
 	@PYTHON="$(PYTHON)" bash scripts/check_schema.sh
-	@$(PYTHON) tools/generate_api_tool_candidates.py --check
+	@"$(PYTHON)" tools/generate_api_tool_candidates.py --check
 	@bash -n install.sh
 	@bash -n scripts/init.sh
 	@bash -n scripts/run.sh
 	@bash -n scripts/stop.sh
 	@find scripts -name '*.sh' -print0 | xargs -0 -n1 bash -n
-	@PYTHONPATH=src $(PYTHON) -m pytest tests/test_api_route_inventory.py tests/test_api_security_policy.py tests/test_api_tool_candidates.py tests/test_test_hygiene.py tests/test_docs_infrastructure_consistency.py tests/test_setup_profiles.py tests/test_binary_download_policy.py tests/test_production_remote_browser_e2e.py tests/unit/core_app/test_api_auth_runtime.py tests/unit/core_app/test_api_exposure_policy.py tests/unit/core_app/test_api_v1_streams.py tests/unit/core_app/test_config_clean_clone.py tests/unit/core_app/test_parameters_reload.py -ra --tb=short --strict-config
+	@PYTHONPATH=src "$(PYTHON)" -m pytest tests/test_api_route_inventory.py tests/test_api_security_policy.py tests/test_api_tool_candidates.py tests/test_test_hygiene.py tests/test_docs_infrastructure_consistency.py tests/test_setup_profiles.py tests/test_binary_download_policy.py tests/test_production_remote_browser_e2e.py tests/unit/core_app/test_api_auth_runtime.py tests/unit/core_app/test_api_exposure_policy.py tests/unit/core_app/test_api_v1_streams.py tests/unit/core_app/test_config_clean_clone.py tests/unit/core_app/test_parameters_reload.py -ra --tb=short --strict-config
 
 follower-contract-test:
-	@PYTHONPATH=src $(PYTHON) -m pytest tests/unit/trackers/test_tracker_in_loop_validation.py -ra --tb=short --strict-config
+	@PYTHONPATH=src "$(PYTHON)" -m pytest tests/unit/trackers/test_tracker_in_loop_validation.py -ra --tb=short --strict-config
 
 sitl-dry-run:
-	@$(PYTHON) tools/run_sitl_validation_suite.py --plan-name phase2_follower_validation --dry-run
+	@"$(PYTHON)" tools/run_sitl_validation_suite.py --plan-name phase2_follower_validation --dry-run
 
 sitl-probe:
-	@$(PYTHON) tools/run_sitl_validation_suite.py --plan-name phase2_follower_validation --probe-only --artifact-root reports/sitl
+	@"$(PYTHON)" tools/run_sitl_validation_suite.py --plan-name phase2_follower_validation --probe-only --artifact-root reports/sitl
 
 sitl-sih-dry-run:
 	@PYTHON_BIN="$(PYTHON)" bash scripts/sitl/run_px4_sih_profile.sh --mode dry-run --json
@@ -393,7 +394,7 @@ training-clean:
 	@bash tools/cleanup_training_containers.sh
 
 video-udp-proof-dry-run:
-	@$(PYTHON) tools/run_udp_video_receiver_proof.py --dry-run --json
+	@"$(PYTHON)" tools/run_udp_video_receiver_proof.py --dry-run --json
 
 video-udp-proof-execute:
 	@$(VIDEO_PROOF_PYTHON) tools/run_udp_video_receiver_proof.py --execute --allow-process-start --artifact-root reports/video --json
@@ -402,14 +403,14 @@ production-remote-browser-install:
 	@cd dashboard && npx playwright install --with-deps chromium
 
 production-remote-browser-e2e-dry-run:
-	@$(PYTHON) tools/run_production_remote_browser_e2e.py --json
+	@"$(PYTHON)" tools/run_production_remote_browser_e2e.py --json
 
 production-remote-browser-e2e:
 	@if [ "$(ALLOW_LOCAL_SELF_SIGNED_TLS)" != "1" ]; then \
 		echo "Refusing local browser execution without ALLOW_LOCAL_SELF_SIGNED_TLS=1"; \
 		exit 2; \
 	fi
-	@$(PYTHON) tools/run_production_remote_browser_e2e.py --execute-browser --allow-local-self-signed-tls --json
+	@"$(PYTHON)" tools/run_production_remote_browser_e2e.py --execute-browser --allow-local-self-signed-tls --json
 
 # ============================================================================
 # Windows Targets (for nmake or similar)

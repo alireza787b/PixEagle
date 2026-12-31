@@ -2511,6 +2511,27 @@ def test_makefile_uses_bootstrap_created_venv_before_system_python():
     assert "$(CURDIR)/venv/bin/python,python3" in makefile_text
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Linux Makefile entry points")
+@pytest.mark.parametrize("env_name", [".venv", "venv"])
+def test_make_selects_python_in_checkout_with_spaces(tmp_path, env_name):
+    root = tmp_path / "PixEagle lab"
+    python = root / env_name / "bin" / "python"
+    python.parent.mkdir(parents=True)
+    python.write_text('#!/bin/sh\necho "$1"\n', encoding="utf-8")
+    python.chmod(0o755)
+    env = os.environ.copy()
+    env.pop("PYTHON", None)
+    make = ["make", "--no-print-directory", "-f", str(PROJECT_ROOT / "Makefile")]
+    demo = subprocess.check_output(
+        [*make, "-n", "quick-browser-demo"], cwd=root, env=env, text=True
+    )
+    assert f'PYTHON="{python}"' in demo
+    command = subprocess.check_output(
+        [*make, "sitl-dry-run"], cwd=root, env=env, text=True
+    )
+    assert command.strip() == "tools/run_sitl_validation_suite.py"
+
+
 def test_runtime_launchers_support_dotvenv_and_venv_fallbacks():
     run_text = (PROJECT_ROOT / "scripts" / "run.sh").read_text(encoding="utf-8")
     main_text = (PROJECT_ROOT / "scripts" / "components" / "main.sh").read_text(
