@@ -3,7 +3,7 @@
 Try classic tracking on this computer. The preview keeps the dashboard and API
 on loopback and starts no aircraft services. Stop other MAVLink connections
 first. The app can still poll an existing local telemetry service.
-For PX4, use [Ubuntu in WSL 2](INSTALLATION.md#ubuntu-on-windows).
+For PX4, use the [WSL 2 simulator lab](WINDOWS_SITL_XPLANE.md).
 
 ## Prerequisites
 
@@ -28,24 +28,42 @@ npm.cmd --version
 
 </details>
 
-## Set up
+## Install the preview
 
-**New install from main.** Run in PowerShell. Pick a private username and
-password when asked. Skip optional sidecar downloads.
+Use a normal account in PowerShell. Choose an **unused** folder under your
+own profile. [PR #39](https://github.com/alireza787b/PixEagle/pull/39)
+contains fixes still under review. The 7.7.0 installer can miss Python
+3.11 and fail the permissions check. Keep any working installation separate.
 
 ```powershell
 $env:PIXEAGLE_ENABLE_EXPERIMENTAL_WINDOWS = "1"
-irm https://raw.githubusercontent.com/alireza787b/PixEagle/main/install.ps1 | iex
+$env:PIXEAGLE_HOME = "$HOME\PixEagle Lab"
+$env:PIXEAGLE_BRANCH = "feat/windows-xplane-sitl-integration"
+$source = "https://raw.githubusercontent.com/alireza787b/PixEagle/$env:PIXEAGLE_BRANCH"
+irm "$source/install.ps1" | iex
+cd $env:PIXEAGLE_HOME
+git rev-parse HEAD
+.\.venv\Scripts\python.exe -m pip check
 ```
 
-**Already have the source?** From that checkout, set the same opt-in and run
-`.\scripts\init.bat` instead. Use this path to test the fixes in a review branch.
-The v7.7.0 installer can miss Python 3.11 or fail on paths with spaces and
-standard-account permissions.
+Choose a private login. Skip optional binaries. Setup runs `scripts\init.bat`,
+creates `.venv`, checks account permissions and builds the dashboard.
+Expect `No broken requirements found`. Compare the commit with the PR.
+If you already cloned that branch, run `.\scripts\init.bat` from its root
+with the same opt-in. Keep `dashboard\package-lock.json`.
 
-Setup creates `.venv`, installs locked dashboard packages, builds the site and
-protects the login with a Windows account permission check. Wait for setup to
-finish before starting. Keep `dashboard\package-lock.json`.
+<details>
+<summary>Inspect the published 7.7.0 source separately</summary>
+
+```powershell
+cd $HOME
+git clone --branch v7.7.0 --depth 1 https://github.com/alireza787b/PixEagle.git "PixEagle 7.7.0"
+git -C "PixEagle 7.7.0" rev-parse HEAD
+```
+
+This is the older baseline. Use the preview above for the X-Plane steps.
+
+</details>
 
 ## Run and manage
 
@@ -54,7 +72,7 @@ Replace the folder below if you chose a different location.
 
 ```powershell
 $env:PIXEAGLE_ENABLE_EXPERIMENTAL_WINDOWS = "1"
-cd "$HOME\PixEagle"
+cd "$HOME\PixEagle Lab"
 .\scripts\run.bat
 ```
 
@@ -77,14 +95,23 @@ in place of the PowerShell assignment. The batch commands work in either shell.
 
 ## Update or recover
 
-- **Update main** by stopping, checking `git status --short` is empty and repeating
-  the new install command with the same destination. It fast-forwards and
-  reconciles dependencies. Start again with `.\scripts\run.bat`.
-- **Repair** keeps a valid login. For an interrupted build add `--force-python`
-  or `--force-dashboard` to `init.bat`. If the Python executable itself is missing,
-  rename the incomplete `.venv` first.
-- **Port busy** means another app may own 3040 or 5077. Check for a running
-  WSL lab. Stop it from its own checkout. Never clear a port by killing an unknown process.
+1. In the install folder run `.\scripts\stop.bat`. Check `git status --short`
+   is empty. Record `git rev-parse HEAD`. Back up the stopped folder, including
+   hidden files, in private storage. Protect `configs\secrets`, `configs\config.yaml`
+   and `dashboard\.env`. Never post them.
+2. **Update** the preview by repeating the install block with the **same**
+   folder and branch. Accept the fast-forward. Check the commit, sign in
+   and verify motion again. If the branch has changed or your work differs,
+   use a separate folder.
+3. **Repair** while stopped with `.\scripts\init.bat`. For an interrupted build
+   add `--force-python` or `--force-dashboard`. If Python itself is missing from
+   `.venv`, rename that incomplete folder first.
+4. **Roll back** by stopping the preview and reopening your previous install.
+   For an in-place update, move the failed folder aside, restore the backup to
+   the original path with its account permissions, then check login and video.
+
+**Port busy?** Check for another lab on 3040 or 5077, including WSL. Stop it
+from its own folder. Leave unknown processes alone.
 
 ## Preview limits
 

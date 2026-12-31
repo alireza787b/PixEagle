@@ -36,7 +36,7 @@ Welcome to the PixEagle documentation. This guide will help you find the informa
 | [Troubleshooting](TROUBLESHOOTING.md) | Common issues and solutions |
 | [Known Issues / TODO](KNOWN_ISSUES.md) | Verified open issues being tracked |
 | [Windows 11 Core preview](WINDOWS_SETUP.md) | Install, start, update and repair the local video lab |
-| [X-Plane 12 and PX4 SITL](WINDOWS_SITL_XPLANE.md) | Parked ALIA walkthrough with screenshots and host options |
+| [X-Plane 12 and PX4 SITL](WINDOWS_SITL_XPLANE.md) | Preview versions, illustrated ALIA setup and daily checklist |
 
 ---
 

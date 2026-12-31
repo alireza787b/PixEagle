@@ -99,7 +99,8 @@ for services, Raspberry Pi, Full AI and production guidance.
 
 ### Windows 11
 
-Try the [Experimental Core local preview](docs/WINDOWS_SETUP.md) for video.
+Use the [Windows preview installer](docs/WINDOWS_SETUP.md#install-the-preview) for video.
+For the [parked ALIA lab](docs/WINDOWS_SITL_XPLANE.md), start with the listed preview versions.
 Linux is the maintained deployment platform. For PX4 use Ubuntu in WSL 2.
 Run only one PixEagle dashboard at a time.
 
