@@ -5,9 +5,9 @@
 - Fix Windows Python selection, quoting, account permissions and interrupted
   setup repair. Keep shell manifests readable in Windows checkouts.
 - Add an experimental X-Plane Stream profile, local WSL video relay and
-  read-only QGroundControl feed. Label MAVLink2REST availability separately
-  from vehicle readiness.
-
+  read-only QGroundControl feed. Start all three telemetry helpers from one
+  terminal. Label MAVLink2REST availability separately from vehicle readiness.
+- Keep retrying after long video outages without overflowing the retry delay.
 - Upgrade older gRPC runtimes during Core setup so the pinned MAVSDK client
   can import its generated Python modules.
 

@@ -12,24 +12,24 @@ Ubuntu   PX4 ↔ X-Plane plugin (TCP 4560)            ↓
 Windows             QGroundControl               Browser
 ```
 
-| Tested setup | Result |
-| --- | --- |
-| Windows 11, X-Plane 12.4.4, PX4-XPlane 4.5.1, Stream 0.2.0-beta.3 | ALIA and both plugins loaded. Capture stayed unready in a disconnected desktop. |
-| Ubuntu 22.04 in WSL 2 NAT, OpenCV 4.11, Windows Edge | Synthetic RTSP video and disarmed PX4 SIH telemetry displayed together. |
-| ALIA video, PX4 link and QGC display | Need a live walkthrough before a finished-flight screenshot or L4 acceptance. |
+![CSRT tracking an airport tug from the parked ALIA with commands blocked](assets/training/alia-fpv-tracking.png)
+
+*Windows 11 with X-Plane 12.4.4, PX4-XPlane 4.5.1 and Stream 0.2.0-beta.3.
+Ubuntu 22.04 on WSL 2 NAT ran PixEagle and PX4. Edge displayed the live
+scene and VTOL telemetry. QGroundControl displayed Hold and the same airport.
+This was a parked test. The status label has since changed.*
 
 ## Prepare once
 
 1. **Windows** — use a graphics-capable PC that runs X-Plane 12 locally.
    Install [QGroundControl](https://qgroundcontrol.com/) and Python 3.11 or
    3.12 with the Windows launcher. Keep the desktop visible during capture.
-2. **Ubuntu** — [prepare WSL 2](INSTALLATION.md#ubuntu-on-windows). You need
-   a PixEagle checkout with `scripts/sitl/xplane_video.py` and the
-   `xplane_stream` profile. These are absent from v7.7.0. In the reviewed
-   checkout run `make init`, choose Core, then run
-   `make quick-browser-demo LAN_HOST=127.0.0.1`. Sign in, verify the clip and run
-   `make stop`. Use your checkout path wherever `~/PixEagle` appears.
-   Camera-only mode disables telemetry.
+2. **Ubuntu** — [prepare WSL 2](INSTALLATION.md#ubuntu-on-windows).
+   Follow the [Linux first run](../README.md#linux) using a checkout with
+   `scripts/sitl/xplane_video.py`. Version 7.7.0 lacks these helpers.
+   For an existing source checkout use `make init`, choose Core and run
+   `make quick-browser-demo LAN_HOST=127.0.0.1`. Verify the clip and run
+   `make stop`. Keep the standard aircraft role for telemetry.
 3. **Windows** — close X-Plane. Back up the plugin folders and Stream
    preferences outside the simulator. Extract the complete Windows
    [px4xplane](https://github.com/alireza787b/px4xplane/releases/tag/v4.5.1)
@@ -42,9 +42,9 @@ Windows             QGroundControl               Browser
    ; ALIA FPV|5.0|0.0|0.7|0.0|0.0|0.0|0.90|body
    ```
 
-This candidate uses ALIA Forward's 5 m forward, 0.7 m up and 0.90 zoom.
-Body mode rotates the offset with the aircraft. The virtual viewpoint is
-ahead of the nose. Field of view, cropping and obstruction need visual checks.
+Body mode rotates the camera with the aircraft. This preset uses ALIA
+Forward's 5 m forward, 0.7 m up and 0.90 zoom. The parked view was clear.
+Lens calibration and in-flight behavior remain unverified.
 
 ## Start the camera
 
@@ -65,7 +65,8 @@ ahead of the nose. Field of view, cropping and obstruction need visual checks.
    python3 scripts/sitl/xplane_video.py --port 8554
    ```
 
-   This forwards TCP through Windows `py.exe` without exposing a LAN stream.
+   Start the Windows publisher **before** the WSL relay. Otherwise WSL
+   can reserve 8554 on Windows. The relay uses `py.exe` and needs no LAN stream.
 
 ## Connect PixEagle
 
@@ -91,53 +92,34 @@ make status
 
 **Browser** — open [the dashboard](http://127.0.0.1:3040), sign in and
 choose **WebSocket**. Verify the scene matches X-Plane. With CSRT selected,
-draw a box around a moving ground vehicle, watch it for a few seconds and
+draw a box around a ground vehicle. Look for **Tracking active**, then
 stop tracking. Leave Following off.
 
 ## Add passive telemetry
 
-Use this optional step only with a reviewed PX4-XPlane launcher that lists
-`--local-router` in its help. Stock 4.5.1 sends directly to QGC and can
-duplicate the offboard feed. The Windows plugin can stay at 4.5.1.
+First verify video, then stop PixEagle. Keep the publisher and relay open.
 
-Prepare the [PX4 build tools](https://docs.px4.io/main/en/dev_setup/dev_env.html)
-in Ubuntu. Use `mavlink-routerd` (see
-[MavlinkAnywhere](https://github.com/alireza787b/mavlink-anywhere)).
-Run `make download-binaries` once in PixEagle. Check `ss -lntup` first.
-Resolve any conflicting services before starting. Use one Ubuntu tab per block.
+**Once in Ubuntu**, prepare the [PX4 build tools](https://docs.px4.io/main/en/dev_setup/dev_env.html),
+install `mavlink-routerd` (see [MavlinkAnywhere](https://github.com/alireza787b/mavlink-anywhere))
+and run `make download-binaries` in PixEagle. Use the
+[local-router launcher](https://github.com/alireza787b/px4xplane/pull/30)
+in Ubuntu. The stock 4.5.1 launcher lacks `--local-router`. Keep the Windows plugin.
 
-**1. Local router** — the only receiver on UDP 14550. This temporary
-configuration skips system profiles. Leave the MAVSDK receiver off.
-
-```bash
-lab=$(mktemp -d)
-mkdir "$lab/empty"
-printf '[General]\nTcpServerPort = 0\n' > "$lab/router.conf"
-mavlink-routerd -c "$lab/router.conf" -d "$lab/empty" -t 0 \
-  -e 127.0.0.1:14540 -e 127.0.0.1:14569 -e 127.0.0.1:12550 127.0.0.1:14550
-```
-
-**2. Telemetry API** — local access only.
+**Ubuntu tab 1** — start the local router, telemetry API and read-only viewer
+together. Wait for `Local route listening`. Use `--check` instead for a
+prerequisite check that starts nothing.
 
 ```bash
 cd ~/PixEagle
-./bin/mavlink2rest -c udpin:127.0.0.1:14569 -s 127.0.0.1:8088
+bash scripts/sitl/xplane_telemetry.sh --simulation-only
 ```
 
-**3. Ground station monitor** — one viewer, no return commands.
+The router alone receives UDP 14550. It feeds MAVLink2REST on 14569
+(local HTTP 8088) and the monitor on 12550. Keep the MAVSDK receiver on
+14540 off. REST accepts commands locally, so use only a trusted, isolated host.
 
-```bash
-cd ~/PixEagle
-python3 scripts/sitl/qgc_monitor.py
-```
-
-**Windows QGC** — in an isolated profile turn off UDP and serial auto-connect.
-In **Application Settings → Comm Links**, add a **TCP** link to `127.0.0.1`
-port `15760`. Connect only this link. Parameter requests cannot pass back.
-
-**4. PX4** — in the reviewed [px4xplane](https://github.com/alireza787b/px4xplane)
-source folder run the launcher. Allow the initial dependency setup and build.
-Select a separate simulator checkout and keep saved parameters.
+**Ubuntu tab 2** — from the reviewed px4xplane source folder, allow initial
+setup and build. Use a separate PX4 checkout and keep saved parameters.
 
 ```bash
 bash setup/setup_px4_sitl.sh --maintained --airframe xplane_alia250 --local-router --keep-params
@@ -147,8 +129,17 @@ Confirm the detected Windows host each session. The maintained source is
 `PX4-Autopilot-Me` on `px4xplane-airframes`. When PX4 waits for the simulator,
 choose **Connect to SITL** in the plugin. In the PX4 console check
 `param show SYS_AUTOSTART` for `5020` and `commander status` for disarmed
-state. Check estimator health and fresh attitude for the same vehicle in QGC
-and PixEagle. An online MAVLink2REST service alone proves no vehicle identity.
+state. In `ekf2 status` check that attitude and position are valid.
+
+**Windows QGC** — use a separate profile with UDP and serial auto-connect
+off. In **Application Settings → Comm Links**, create one **TCP** link to
+`127.0.0.1` port `15760`. Connect only this link. The monitor drops return
+traffic. QGC may report **Vehicle Sync** or **Not Ready** because it cannot
+request parameters.
+
+[Start PixEagle](#connect-pixeagle) with the saved URL. Check that both
+viewers agree on the simulated position and mode. An online MAVLink2REST
+service alone does not establish a fresh vehicle connection.
 
 ## Next session and shutdown
 
@@ -162,9 +153,10 @@ identity or isolation changes, end the session immediately.
 
 | Symptom | Check |
 | --- | --- |
-| No simulator window | Keep the desktop connected and unlocked. Wait for the loaded flight and try the local console. |
+| Video stops after Remote Desktop disconnects | Reconnect to the same desktop, restore X-Plane and turn **Simulator** back on. Check the URL. PixEagle retries automatically. |
 | VLC works, dashboard blank | Check the copied path, relay port, `py.exe -3 --version` in Ubuntu and WebSocket playback. Restart PixEagle after the publisher. |
-| PX4 waiting | Check mapping, Windows host and TCP 4560. Avoid exposing the plugin to untrusted networks. |
+| Port 8554 busy | Stop the WSL relay, start Simulator on Windows, then restart the relay. |
+| PX4 waiting | Confirm Connect to SITL, the Windows host and TCP 4560. Allow time for retries. One WSL run took 30 seconds. |
 | No telemetry | Check one router on 14550, API on 8088, monitor on 15760 and the QGC TCP link. |
 
 [Repair or update PixEagle](../README.md#linux) while stopped. For rollback,

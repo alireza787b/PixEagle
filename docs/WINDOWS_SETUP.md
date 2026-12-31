@@ -79,9 +79,9 @@ in place of the PowerShell assignment. The batch commands work in either shell.
 
 Windows 11 tests covered a local Git mirror, login, bundled media and synthetic
 [loopback RTSP](WINDOWS_SITL_XPLANE.md#native-windows-video-only) with CSRT.
-A clean public download, actual simulator capture and interactive browser playback
-still need confirmation. HTTP, WebSocket and WebRTC decoder checks are separate
-from browser playback.
+The native VideoHandler decoded live ALIA RTSP twice at about 30 fps.
+The integrated dashboard and PX4 ran in Ubuntu. A clean public download
+and interactive native browser walkthrough still need confirmation.
 
 Leave LAN access, hardware cameras, Full AI, services, MDS and vehicle connections
 to qualified setups. [Optional binaries](setup/binary-download-policy.md) are
