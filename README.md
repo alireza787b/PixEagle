@@ -67,6 +67,16 @@ Use a Debian-family Linux terminal (x86_64 or ARM64). On Windows, open
    Sign in and draw a box around a moving object. The first run uses a looping
    video with flight commands blocked. No aircraft is needed.
 
+<details>
+<summary>Show the first dashboard and where to select WebSocket and CSRT</summary>
+
+![Bundled clip with arrows to Protocol, Following off, Command blocked and the CSRT tracker](docs/assets/training/first-dashboard.png)
+
+The clip already contains a tracking box. Check **Tracking** above the player
+to see whether your own selection is active.
+
+</details>
+
 **Next time**, open a terminal and run `cd ~/PixEagle`. Pick one action.
 
 | Action | Command |

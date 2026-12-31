@@ -18,6 +18,8 @@ In **Ubuntu**, run `cd ~` to work in the Linux filesystem. Follow the
 [Linux steps](../README.md#linux) there. Open the dashboard in your Windows browser.
 Keep credentials and both API ports local.
 
+[Compare PowerShell and Ubuntu commands](assets/training/windows-ubuntu-terminals.png).
+
 ### Beginner Lab/Development One-Liner
 
 The [guided installer](../README.md#linux) prints its source revision and uses

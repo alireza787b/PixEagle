@@ -68,6 +68,16 @@ Lens calibration and in-flight behavior remain unverified.
    Start the Windows publisher **before** the WSL relay. Otherwise WSL
    can reserve 8554 on Windows. The relay uses `py.exe` and needs no LAN stream.
 
+<details>
+<summary>Show the parked ALIA view before PX4 connects</summary>
+
+![Forward camera view with the horizon, simulated tug and waiting message marked](assets/training/alia-forward-view.png)
+
+The scenery depends on your parking spot. Compare the same landmark in
+X-Plane and in the dashboard.
+
+</details>
+
 ## Connect PixEagle
 
 **Ubuntu** — with PixEagle stopped, enter the copied link once or whenever

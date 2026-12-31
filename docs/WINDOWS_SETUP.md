@@ -19,6 +19,15 @@ node --version
 npm.cmd --version
 ```
 
+<details>
+<summary>Compare Windows PowerShell with Ubuntu</summary>
+
+![Version checks in PowerShell and Ubuntu with example output](assets/training/windows-ubuntu-terminals.png)
+
+`py -0p` lists installed interpreters. The example checks Python 3.11 directly.
+
+</details>
+
 ## Set up
 
 **New install from main.** Run in PowerShell. Pick a private username and
@@ -52,6 +61,8 @@ cd "$HOME\PixEagle"
 Sign in at [127.0.0.1:3040](http://127.0.0.1:3040). Expect a looping video.
 Choose **WebSocket** if Auto stays blank. Drag a box around a moving object
 and stop tracking when done.
+
+![Windows dashboard with arrows to the video protocol, blocked commands and CSRT](assets/training/first-dashboard.png)
 
 | Action | PowerShell command |
 | --- | --- |

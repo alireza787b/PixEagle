@@ -11,3 +11,14 @@ These are unmodified retained captures, not generated operator screenshots.
 The full private report directory retains exact revisions, native wire,
 tracker/publication traces and original pose observations. Images alone do not
 qualify a camera, airframe or release.
+
+## Windows and Ubuntu walkthrough
+
+- `windows-ubuntu-terminals.png` shows example commands and versions from the two test shells.
+- `first-dashboard.png` shows the native Windows bundled clip before selection.
+- `alia-forward-view.png` shows the Windows RTSP image before PX4 connected.
+- `alia-fpv-tracking.png` shows Edge with the WSL dashboard tracking a tug in the parked simulation.
+- `native-rtsp-tracking.png` uses a generated test pattern.
+
+Numbered arrows are guide annotations. The dashboard captures predate
+the MAVLink2REST label change. Flight commands stayed blocked.
