@@ -89,6 +89,9 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Install SIH plan loader dependency
+        run: python -m pip install PyYAML==6.0.5
+
       - name: Check SIH profile script syntax
         run: bash -n scripts/sitl/run_px4_sih_profile.sh
 
@@ -131,7 +134,7 @@ jobs:
             cmd+=(--px4-container-id "$PX4_CONTAINER_ID")
           fi
 
-          "${cmd[@]}"
+          PYTHON_BIN=python "${cmd[@]}"
 
       - name: Upload SIH evidence artifacts
         if: always()
