@@ -9,12 +9,17 @@
 
 ## Simulation
 
-This optional lab adds a simulator camera and telemetry. You can try the camera on its own.
+- **X-Plane 12** · [See the ALIA camera in PixEagle](WINDOWS_SITL_XPLANE.md), then optionally [add PX4 and QGroundControl](XPLANE_PX4.md). [Versions and troubleshooting](XPLANE_REFERENCE.md)
+- **Gazebo** · [Run the Ubuntu training session](followers/05-development/ubuntu-training-platform.md) or [connect the simulated camera](video/02-input-sources/gazebo-camera.md).
 
-1. [See the X-Plane 12 camera in PixEagle](WINDOWS_SITL_XPLANE.md).
-2. [Add PX4 and QGroundControl using Ubuntu on Windows](XPLANE_PX4.md).
+[Software-in-the-loop (SITL) validation](drone-interface/04-infrastructure/sitl-setup.md)
 
-[Versions and troubleshooting](XPLANE_REFERENCE.md) · [Software-in-the-loop (SITL) validation](drone-interface/04-infrastructure/sitl-setup.md)
+### QGroundControl preview
+
+**Coming soon** · Select a target in the video directly inside QGroundControl.
+This [development preview](assets/training/pixeagle-qgc-gazebo-sitl.png) uses a custom build in Gazebo.
+The [public QGroundControl lab](XPLANE_PX4.md#qgroundcontrol-on-the-simulator-host) supports monitoring only.
+[Release status](PROJECT-USE-AND-RELEASE.md#customized-qgroundcontrol-integration)
 
 ## Reference by topic
 
@@ -51,7 +56,6 @@ This optional lab adds a simulator camera and telemetry. You can try the camera 
 | [OpenCV GStreamer](OPENCV_GSTREAMER.md) | Building OpenCV with GStreamer support |
 | [QGC Network JPEG Receiver Test](video/04-streaming/qgc-windows-receiver-test.md) | Receiver bench, Windows client media prerequisites and evidence boundaries |
 | [Gimbal Simulator](gimbal_simulator.md) | Testing gimbal functionality |
-| [Ubuntu Simulator Training](followers/05-development/ubuntu-training-platform.md) | Gazebo training and [custom QGroundControl preview](assets/training/pixeagle-qgc-gazebo-sitl.png) in simulation |
 | [Companion Runtime Contract](architecture/companion-runtime-contract.md) | Sidecar ownership, auth, profile, secret, version, and evidence boundaries |
 | [API Exposure Boundary](apis/api-exposure-boundary.md) | Backend bind, CORS, route exposure, and production remote evidence boundary |
 | [API Security Policy](apis/api-security-policy.md) | Default-deny route classification, scopes, CSRF, audit treatment, and enforcement roadmap |

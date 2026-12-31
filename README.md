@@ -7,6 +7,8 @@ Use a video file, a live camera or a simulator.
 
 Try the sample video first. You only need your computer.
 
+**Core** tracks what you select. **Full AI** also detects objects with a [model you supply](docs/MODEL_SETUP.md).
+
 ### Linux or macOS with Ubuntu
 
 Open Terminal on Ubuntu or Debian. On a Mac, use an [Ubuntu virtual machine](docs/LINUX_SETUP.md#on-a-mac).
@@ -17,7 +19,7 @@ curl -fsSL https://raw.githubusercontent.com/alireza787b/PixEagle/main/install.s
 
 Choose **Core**, then type `l` for **Local only**. [Linux and Mac walkthrough →](docs/LINUX_SETUP.md)
 
-### Windows 11 preview
+### Windows 11 · Core preview
 
 [Install Git, Python and Node.js](docs/WINDOWS_SETUP.md#install-the-preview). Open **Windows PowerShell**.
 
@@ -27,24 +29,52 @@ $env:PIXEAGLE_ENABLE_EXPERIMENTAL_WINDOWS="1"; $env:PIXEAGLE_HOME="$HOME\PixEagl
 
 Wait for **Core Setup Complete**. [Windows walkthrough and startup →](docs/WINDOWS_SETUP.md#start-pixeagle)
 
-## Watch PixEagle
-
-<a href="https://www.youtube.com/watch?v=vJn27WEXQJw"><img src="https://img.youtube.com/vi/vJn27WEXQJw/mqdefault.jpg" alt="Watch the PixEagle tracking demo" width="270"></a>
-<a href="https://www.youtube.com/watch?v=_QEWpoy6HSo"><img src="https://img.youtube.com/vi/_QEWpoy6HSo/mqdefault.jpg" alt="Watch the PX4 and MAVLink tutorial" width="270"></a>
-
-[Tracking demo](https://www.youtube.com/watch?v=vJn27WEXQJw) · [PX4 and MAVLink](https://www.youtube.com/watch?v=_QEWpoy6HSo) · [Full playlist](https://www.youtube.com/playlist?list=PLVZvZdBQdm_4oain9--ClKioiZrq64-Ky)
-
-The videos show earlier versions. Follow the [quick start](#quick-start) for setup.
-
 ## Explore PixEagle
 
-- [Live video](docs/video/README.md) · Switch from the sample to a camera or network stream.
-- [Tracking](docs/trackers/README.md) · Compare trackers or add [AI object detection](docs/MODEL_SETUP.md).
-- [Camera sharing](docs/integration/pix-mds-camera/README.md) · Watch a PixEagle camera in MDS.
-- [PX4 simulation](docs/README.md#simulation) · See an X-Plane camera and simulated aircraft data together.
-- [Target following](docs/followers/README.md) · Explore how tracking guides a multicopter, fixed-wing aircraft or gimbal.
+<table>
+  <tr>
+    <td align="center" valign="top" width="33%">
+      <a href="docs/FIRST_TRACK.md"><img src="docs/integration/pix-mds-camera/00-standalone-tracking.png" width="220" alt="PixEagle dashboard with a tracked object in the video"><br><strong>Web dashboard</strong></a>
+      <br>Draw a box to start tracking.
+    </td>
+    <td align="center" valign="top" width="33%">
+      <a href="docs/trackers/README.md#available-trackers"><img src="docs/assets/training/first-dashboard.png" width="220" alt="Classic tracking controls on the sample clip"><br><strong>Classic vs. AI</strong></a>
+      <br>Track one object or detect many.
+    </td>
+    <td align="center" valign="top" width="33%">
+      <a href="docs/integration/pix-mds-camera/README.md"><img src="docs/integration/pix-mds-camera/07-mds-viewer.png" width="220" alt="A paired PixEagle camera in the MDS viewer"><br><strong>MDS integration</strong></a>
+      <br>Share a live camera feed.
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="33%">
+      <a href="docs/README.md#simulation"><img src="docs/assets/training/alia-fpv-tracking.png" width="220" alt="Tracking a parked vehicle in the ALIA camera view"><br><strong>X-Plane 12</strong></a>
+      <br>Try the ALIA FPV camera.
+    </td>
+    <td align="center" valign="top" width="33%">
+      <a href="docs/followers/05-development/ubuntu-training-platform.md"><img src="docs/assets/training/gazebo-coast.png" width="220" alt="A coastal training scene in Gazebo"><br><strong>Gazebo</strong></a>
+      <br>Test PX4 in simulation.
+    </td>
+    <td align="center" valign="top" width="33%">
+      <a href="docs/README.md#qgroundcontrol-preview" title="Native QGroundControl integration"><img src="docs/assets/training/pixeagle-qgc-gazebo-sitl.png" width="220" alt="Preview of the custom PixEagle panel in QGroundControl"><br><strong>QGC controls</strong></a>
+      <br><strong>Coming soon</strong>
+    </td>
+  </tr>
+</table>
 
-[All guides](docs/README.md) · [Releases](https://github.com/alireza787b/PixEagle/releases) · [Issues](https://github.com/alireza787b/PixEagle/issues) · [Discussions](https://github.com/alireza787b/PixEagle/discussions)
+**Extend PixEagle** with your own [trackers](docs/trackers/05-development/creating-trackers.md), [detection models](docs/MODEL_SETUP.md#register-an-existing-model) and [followers](docs/followers/05-development/creating-followers.md).
+
+## Watch PixEagle
+
+<a href="https://www.youtube.com/watch?v=vJn27WEXQJw"><img align="left" width="150" src="https://img.youtube.com/vi/vJn27WEXQJw/mqdefault.jpg" alt="Play the PixEagle 2.0 tracking demo"></a>
+
+**Coming soon** · A new PixEagle 7 walkthrough, from the sample video to X-Plane.
+
+[Watch the PixEagle 2.0 demo](https://www.youtube.com/watch?v=vJn27WEXQJw) · [Full playlist](https://www.youtube.com/playlist?list=PLVZvZdBQdm_4oain9--ClKioiZrq64-Ky)
+
+<br clear="left">
+
+[All guides](docs/README.md) · [Live video sources](docs/video/README.md#supported-video-sources) · [Releases](https://github.com/alireza787b/PixEagle/releases) · [Issues](https://github.com/alireza787b/PixEagle/issues) · [Discussions](https://github.com/alireza787b/PixEagle/discussions)
 
 <details>
 <summary>Deployment and developer resources</summary>
