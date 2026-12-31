@@ -31,14 +31,14 @@ Use a **new Ubuntu terminal**. Use these folder names for the remaining steps.
 cd ~/PixEagle
 make download-binaries
 cd ~
-git clone --branch master --single-branch https://github.com/alireza787b/px4xplane.git px4xplane-review
+git clone --branch v4.6.0 --depth 1 https://github.com/alireza787b/px4xplane.git px4xplane-review
 cd ~/px4xplane-review
 bash setup/setup_px4_sitl.sh --help | grep -- --local-router
 command -v mavlink-routerd
 ```
 
 If `--local-router` is missing, stop here. Check that the clone succeeded and that you are in `~/px4xplane-review`.
-The older launcher bundled with plugin 4.5.1 lacks that option. If `command -v mavlink-routerd` printed no path, build the router below.
+If `command -v mavlink-routerd` printed no path, build the router below.
 
 <details>
 <summary>Build mavlink-routerd without installing a background service</summary>

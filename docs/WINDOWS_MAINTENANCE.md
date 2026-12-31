@@ -23,7 +23,7 @@ npm.cmd --version
 </details>
 
 Look for Python 3.11 or 3.12 x64, Node 24 and npm 10 or 11.
-Release 7.7.0 can miss Python 3.11 or fail the permission check. Use the installer on `main` for the preview.
+If 7.7.0 misses Python 3.11 or fails the permission check, use the [updated installer](WINDOWS_SETUP.md#install-the-preview) with 7.8.0 or later.
 
 ## Manage an existing installation
 
