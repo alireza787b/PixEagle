@@ -2489,7 +2489,10 @@ class VideoHandler:
             # avoids multiplying that policy by a nested retry loop.
             if not self.initialize_source(max_retries=1, retry_delay=0.0):
                 return False
-            logger.info("Reconnection successful")
+            if self._should_use_async_capture():
+                logger.info("Video reader restarted, waiting for a fresh frame")
+            else:
+                logger.info("Reconnection successful")
             return True
     
     def test_video_feed(self) -> None:

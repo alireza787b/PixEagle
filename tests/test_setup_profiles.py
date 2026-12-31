@@ -2957,7 +2957,7 @@ def test_xplane_profile_preserves_login_and_file_and_conceals_previous_url(tmp_p
     assert next(tmp_path.glob("config.yaml.backup.*")).read_bytes() == original
     before["VideoSource"].update(VIDEO_SOURCE_TYPE="RTSP_OPENCV", RTSP_URL=url,
                                  RTSP_PROTOCOL="tcp", USE_GSTREAMER=False,
-                                 RTSP_LATEST_FRAME=True)
+                                 RTSP_LATEST_FRAME=True, RTSP_RECOVERY_BACKOFF_MAX=2.0)
     before["Streaming"]["DEFAULT_PROTOCOL"] = "websocket"
     before["FOLLOWER_CIRCUIT_BREAKER"] = True
     assert _read_yaml(path) == before

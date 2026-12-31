@@ -1196,6 +1196,16 @@ class TestUSBFallbackAndDiagnostics:
             reader.join(2)
             cap.release.assert_called_once()
 
+    def test_async_reconnect_does_not_claim_success_before_open(self, mock_parameters):
+        mock_parameters.VIDEO_SOURCE_TYPE = "RTSP_OPENCV"
+        mock_parameters.RTSP_LATEST_FRAME = True
+        handler = VideoHandler(initialize_source=False)
+        with patch.object(handler, "initialize_source", return_value=True), \
+                patch("classes.video_handler.logger.info") as log:
+            assert handler.reconnect()
+            log.assert_any_call("Video reader restarted, waiting for a fresh frame")
+            assert not handler.is_available()
+
     def test_latest_rtsp_fast_read_reopens_after_reader_exits(self, mock_parameters):
         mock_parameters.VIDEO_SOURCE_TYPE = "RTSP_OPENCV"
         mock_parameters.RTSP_LATEST_FRAME = True
