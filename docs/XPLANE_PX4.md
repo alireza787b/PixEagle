@@ -6,20 +6,24 @@ Ubuntu in Windows runs PX4 and a separate copy of PixEagle. [Returning? Start th
 **Parked simulation only.** Disconnect hardware and radios. Use an isolated computer and network.
 Keep the aircraft disarmed, Following off and commands blocked. The QGC monitor is one-way. The local telemetry service can accept commands.
 
+[Camera only](WINDOWS_SITL_XPLANE.md) · [Documentation index](README.md)
+
 ## Prepare once
 
-1. [Install the two plugins and check the ALIA camera](WINDOWS_SITL_XPLANE.md#prepare-once). Stop at **Connect PixEagle**.
-   Stop the Windows PixEagle app if it is running. Leave it stopped for this lab.
-2. Install [QGroundControl 5.1.5 for Windows x64](https://github.com/mavlink/qgroundcontrol/releases/tag/v5.1.5)
-   using `QGroundControl-installer-AMD64.exe`. Leave QGC closed. If needed, install [Windows Python 3.12](https://www.python.org/downloads/release/python-31210/#files) with its launcher for the camera relay.
-3. In **Windows PowerShell** run `wsl -l -v`. If Ubuntu is listed with version **2**, open it from Start.
-   For a new [WSL installation](https://learn.microsoft.com/windows/wsl/install), run
-   `wsl --install -d Ubuntu-22.04` in administrator PowerShell. Restart if prompted and create your Ubuntu login.
-4. In **Ubuntu**, follow the [PX4 Windows setup guide](https://docs.px4.io/main/en/dev_setup/dev_env_windows_wsl)
-   through running `ubuntu.sh` and restarting WSL. Skip the editor, simulator and flight examples. If you already build PX4 here, skip this step.
-5. [Install PixEagle in Ubuntu](../README.md#linux). Try the sample clip, then run `cd ~/PixEagle && make stop`. Keep this Ubuntu login for the lab.
+[Install the two plugins and check the ALIA camera](WINDOWS_SITL_XPLANE.md#prepare-once). Stop at **Connect PixEagle**.
+Stop the Windows PixEagle app if it is running. Leave it stopped for this lab.
+
+### Prepare Ubuntu and QGC
+
+1. Install [QGroundControl 5.1.5 for Windows x64](https://github.com/mavlink/qgroundcontrol/releases/tag/v5.1.5)
+   using `QGroundControl-installer-AMD64.exe`. Leave QGC closed. The relay needs [Python with the launcher](WINDOWS_SETUP.md#install-the-preview) on Windows. Skip the other Windows tools.
+2. [Open or install Ubuntu in WSL 2](INSTALLATION.md#ubuntu-on-windows). Then return here.
 
 ### Install the telemetry tools
+
+1. In **Ubuntu**, follow the [PX4 Windows setup guide](https://docs.px4.io/main/en/dev_setup/dev_env_windows_wsl)
+   through running `ubuntu.sh` and restarting WSL. Skip the editor, simulator and flight examples. If you already build PX4 here, skip this step.
+2. [Install PixEagle in Ubuntu](../README.md#linux). Try the sample clip, then run `cd ~/PixEagle && make stop`. Keep this dashboard login for the lab.
 
 Use a **new Ubuntu terminal**. Use these folder names for the remaining steps.
 
@@ -62,7 +66,7 @@ meson compile -C build
 Use **Link → This computer** to check the address. These steps assume port `8554`. Use the number shown in your link if it differs.
 Open four Ubuntu tabs in the same distribution. Keep each tab open.
 
-### Tab 1 · Camera
+### Tab 1 Camera
 
 Check whether Ubuntu can already reach the camera port.
 
@@ -78,7 +82,7 @@ py.exe -3 --version
 python3 scripts/sitl/xplane_video.py --port 8554
 ```
 
-### Tab 2 · Telemetry
+### Tab 2 Telemetry
 
 ```bash
 cd ~/PixEagle
@@ -88,7 +92,7 @@ bash scripts/sitl/xplane_telemetry.sh --simulation-only
 
 Wait for **Local route listening**. If it stops, [check the ports and prerequisites](XPLANE_REFERENCE.md#fix-a-picture).
 
-### Tab 3 · PX4
+### Tab 3 PX4
 
 Allow time for the first build. Skip the optional global shortcut.
 Use a new `pixeagle-alia-lab` folder on the first run. Reuse it next time to keep your parameters.
@@ -147,13 +151,11 @@ is unexpected or armed.
 
 Finish configuring the link before observing it. If the counts stall,
 stop tracking and wait for both counts to advance again. Confirm the
-mode and position in both viewers before resuming. In one parked test,
-[QGC recorded a gap of about 11 seconds](KNOWN_ISSUES.md#qgroundcontrol-monitor-timing)
-while Settings was open. A connected link alone cannot confirm fresh data.
+mode and position in both viewers before resuming. See [the QGC timing issue](KNOWN_ISSUES.md#qgroundcontrol-monitor-timing) before relying on live updates.
 
-### Tab 4 · PixEagle
+### Tab 4 PixEagle
 
-Already saved the same camera address in Ubuntu? [Start PixEagle](#start-pixeagle). Otherwise save the link now.
+Already saved the same camera address in Ubuntu? Close the stream panel and [start PixEagle](#start-pixeagle). Otherwise save the link now.
 With PixEagle stopped, enter the following in Ubuntu.
 
 ```bash
@@ -161,7 +163,7 @@ cd ~/PixEagle
 read -r -p 'Paste the camera link > ' url
 ```
 
-Now click **Link → This computer → Copy** in X-Plane Stream. Paste the address into Ubuntu, press Enter, then run this command.
+Now click **Link → This computer → Copy** in X-Plane Stream. Close the panel, paste the address into Ubuntu and press Enter. Run this command.
 
 ```bash
 .venv/bin/python scripts/setup/apply-setup-profile.py --profile xplane_stream --rtsp-url "$url"

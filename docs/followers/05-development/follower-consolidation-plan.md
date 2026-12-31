@@ -489,9 +489,9 @@ all-installation acceptance.
 
 ## 10. X-Plane and future extensions
 
-Current X-Plane support is unmaintained; see the
-[disposition](../../WINDOWS_SITL_XPLANE.md). Restore it only as a separate validated
-workflow after S10. Pin X-Plane/PX4XPlane, the actual quad-tailsitter model,
+The [parked ALIA lab](../../XPLANE_PX4.md) covers video and passive telemetry.
+The flight-validation workflow for this plan remains separate and follows S10.
+Pin X-Plane/PX4XPlane, the actual quad-tailsitter model,
 firmware and routing; identify its differential-thrust plant separately from the
 SIH airframe. Do not transfer simulator tuning to hardware.
 

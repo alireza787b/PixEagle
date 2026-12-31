@@ -2,6 +2,8 @@
 
 This section covers the infrastructure required to connect PixEagle to PX4 autopilots.
 
+[Parked ALIA lab and local telemetry](../../XPLANE_PX4.md) · [Formal SITL validation](sitl-setup.md)
+
 ## Quick Links
 
 | Document | Description |
@@ -146,7 +148,7 @@ Run `make managed-sih-doctor` for a read-only prerequisite report before
 enabling lifecycle actions; it never pulls or starts the pinned PX4 image.
 The managed-SIH dashboard action uses only the pinned plan image/model, never
 pulls an image, and does not manage MavlinkAnywhere or the PixEagle runtime. See
-[SITL Setup](sitl-setup.md#optional-dashboard-lifecycle).
+[SITL Setup](sitl-setup.md#optional-px4-only-dashboard-lifecycle).
 
 ```bash
 # Validate the checked-in plan without side effects

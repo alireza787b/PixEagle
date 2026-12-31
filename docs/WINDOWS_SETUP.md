@@ -55,7 +55,7 @@ cd "$HOME\PixEagle Lab"
 
 In the same PowerShell window run `.\scripts\stop.bat`.
 
-**Next** · [Try your X-Plane camera](WINDOWS_SITL_XPLANE.md) · [Fix a setup problem](WINDOWS_MAINTENANCE.md)
+[Documentation index](README.md) · [Try your X-Plane camera](WINDOWS_SITL_XPLANE.md) · [Fix a setup problem](WINDOWS_MAINTENANCE.md)
 
 <details>
 <summary>Preview limits</summary>

@@ -2,6 +2,8 @@
 
 > Comprehensive documentation for PixEagle's drone interface layer, covering MAVLink2REST telemetry, MAVSDK offboard control, and autopilot integration.
 
+[Parked ALIA simulator lab](../XPLANE_PX4.md) · [Formal SITL validation](04-infrastructure/sitl-setup.md)
+
 ## Quick Navigation
 
 | Section | Description |

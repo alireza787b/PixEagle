@@ -8,19 +8,15 @@ The rest of this page covers advanced Linux options. For PowerShell, use
 
 ### Ubuntu on Windows
 
-For the [parked ALIA lab](XPLANE_PX4.md#prepare-once), follow its Ubuntu 22.04 steps.
+1. In Windows PowerShell, run `wsl -l -v`. If Ubuntu is listed with version **2**, open it from Start.
+2. For a new [WSL installation](https://learn.microsoft.com/windows/wsl/install), run
+   `wsl --install -d Ubuntu-22.04` in administrator PowerShell. Restart if prompted.
+   Open Ubuntu and create your Linux login. The parked ALIA lab used Ubuntu 22.04.
+3. In **Ubuntu**, run `cd ~` to work in the Linux filesystem.
+   [Compare the two terminals](assets/training/windows-ubuntu-terminals.png).
 
-In PowerShell, run `wsl -l -v`. If Ubuntu is listed with version **2**, open
-Ubuntu from Start. Otherwise, for a new installation run `wsl --install -d Ubuntu`
-in administrator PowerShell. Restart if prompted, open Ubuntu and create your
-Linux user. See [WSL installation](https://learn.microsoft.com/windows/wsl/install)
-for an existing WSL 1 installation.
-
-In **Ubuntu**, run `cd ~` to work in the Linux filesystem. Follow the
-[Linux steps](../README.md#linux) there. Open the dashboard in your Windows browser.
-Keep credentials and both API ports local.
-
-[Compare PowerShell and Ubuntu commands](assets/training/windows-ubuntu-terminals.png).
+**For the ALIA lab**, [continue with the PX4 tools](XPLANE_PX4.md#install-the-telemetry-tools).
+For the sample video, follow [Linux setup](../README.md#linux) and open the dashboard in your Windows browser.
 
 ### Beginner Lab/Development One-Liner
 
@@ -136,10 +132,7 @@ one-liner. Use the exact-commit bootstrap above for a production/RPi handoff.
 - **Native Windows 11 x64** - experimental Core local preview only; it is not
   a maintained deployment platform
 
-Use WSL 2 or Debian-family Linux for the maintained path. An opt-in Windows 11
-x64 Core local-lab preview is under acceptance for CPython 3.11/3.12 and Node
-24; it does not provide Linux feature or deployment parity. See
-[Native Windows x64 Core Preview](WINDOWS_SETUP.md).
+See [Windows setup](WINDOWS_SETUP.md) for native preview prerequisites and limits.
 
 ### Choose a host for PX4 simulation
 
@@ -814,7 +807,7 @@ bash scripts/stop.sh         # Stop the manual runtime
 
 For prerequisites, install, update and repair in PowerShell, use the
 [Windows 11 Core preview](WINDOWS_SETUP.md). For PX4 follow
-[Ubuntu on Windows](#ubuntu-on-windows).
+[the Ubuntu simulator lab](XPLANE_PX4.md).
 
 ## Downloading Binaries
 

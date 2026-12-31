@@ -2,6 +2,8 @@
 
 > Camera, replay and isolated simulation inputs
 
+[Use X-Plane Stream in PixEagle](../../WINDOWS_SITL_XPLANE.md)
+
 ## Overview
 
 `VideoHandler` selects the capture backend from the configured source. Ordinary

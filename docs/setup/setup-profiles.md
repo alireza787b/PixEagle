@@ -238,7 +238,7 @@ playback. Keep control services stopped.
 [Connect a simulator window](../WINDOWS_SITL_XPLANE.md) to a stopped,
 authenticated local browser lab. This selects OpenCV RTSP, requests TCP and
 blocks follower commands. It preserves the login and existing telemetry setup.
-Use a dedicated lab checkout. Camera-only mode disables aircraft telemetry.
+Use a dedicated lab checkout. Camera-only mode disables aircraft telemetry. For simulated vehicle data, use the [PX4 lab](../XPLANE_PX4.md).
 
 ### `beginner_lab`
 

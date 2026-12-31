@@ -2,6 +2,8 @@
 
 > Comprehensive guide to PixEagle's video input, processing, and streaming subsystem
 
+[Use the X-Plane camera](../WINDOWS_SITL_XPLANE.md) · [Troubleshoot the picture](../XPLANE_REFERENCE.md#fix-a-picture)
+
 ## Overview
 
 PixEagle's video subsystem handles the pipeline from capture through vision/OSD

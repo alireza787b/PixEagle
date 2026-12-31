@@ -1,6 +1,6 @@
 # X-Plane troubleshooting and developer notes
 
-[Windows camera guide](WINDOWS_SITL_XPLANE.md) · [PX4 simulator lab](XPLANE_PX4.md)
+[Documentation index](README.md) · [Windows camera guide](WINDOWS_SITL_XPLANE.md) · [PX4 simulator lab](XPLANE_PX4.md)
 
 ## Fix a picture
 
@@ -12,7 +12,7 @@ fix the simulator stream first.
 | --- | --- |
 | Video falls behind | Keep **Light** and **WebSocket**. Stop PixEagle, reapply the current profile, restart and switch camera views twice. Check again after 15 minutes. |
 | Video stalled or no video frames | Stop tracking. The player can retain an old picture. Restart the publisher on the same link. Wait for the warning to clear and confirm a camera change. A source that keeps sending identical images can evade this check. |
-| Picture freezes over Remote Desktop | Stop tracking. Keep the same Windows session unlocked and visible. Restart **Simulator** streaming. Even a connected session can be locked. Verify a camera change before continuing. |
+| Picture freezes over Remote Desktop | Stop tracking. Follow [Remote Desktop recovery](https://github.com/alireza787b/xplane-stream/blob/main/docs/troubleshooting.md#remote-desktop-disconnected). |
 | VLC works, dashboard blank | Choose WebSocket, check the copied link and restart PixEagle after the publisher. In Ubuntu also check the relay port and `py.exe -3 --version`. |
 | Port 8554 busy | Stop the WSL relay, start Simulator on Windows, then restart the relay. |
 | PX4 waiting | Confirm Connect to SITL, the simulator host and TCP 4560. Allow time for retries. One WSL run took 30 seconds. |
@@ -80,7 +80,7 @@ git checkout --detach b6a4c9ac2d6958af1f246a2247d0357654bb6b27
 | Component | Use | Scope |
 | --- | --- | --- |
 | [PixEagle #39](https://github.com/alireza787b/PixEagle/pull/39) | Experimental support on `main` | Windows 11 video or Ubuntu 22.04 on WSL 2 for SITL. 7.7.0 lacks these helpers. |
-| X-Plane 12.4.4 | [PX4-XPlane 4.5.1](https://github.com/alireza787b/px4xplane/releases/tag/v4.5.1) plus the [camera preset](WINDOWS_SITL_XPLANE.md#prepare-once) | [Launcher #30](https://github.com/alireza787b/px4xplane/pull/30) adds local routing. |
+| X-Plane 12.4.4 | [PX4-XPlane 4.5.1](https://github.com/alireza787b/px4xplane/releases/tag/v4.5.1) plus the [camera preset](https://github.com/alireza787b/px4xplane/blob/master/docs/ALIA_XPLANE12_TEST.md#forward-camera) | [Launcher #30](https://github.com/alireza787b/px4xplane/pull/30) adds local routing. |
 | [Stream #6](https://github.com/alireza787b/xplane-stream/pull/6) | Matching module and capture helper | [beta.3](https://github.com/alireza787b/xplane-stream/releases/tag/v0.2.0-beta.3) lacks the inactive-desktop guard. |
 | QGroundControl | [Public 5.1.5](https://github.com/mavlink/qgroundcontrol/releases/tag/v5.1.5) | Passive TCP monitor only. Earlier screenshots used PixEagle-QGroundControl Daily. |
 
@@ -90,7 +90,7 @@ git checkout --detach b6a4c9ac2d6958af1f246a2247d0357654bb6b27
 | Linux x86_64 with X11 | Run everything on one Ubuntu desktop. Skip the WSL relay and use loopback. Native Linux bootstrap was checked separately from this simulator. |
 | macOS 13+ | Use the Intel or Apple Silicon Stream package. Allow Screen Recording. Check the camera in VLC. For PixEagle use a [Linux lab](INSTALLATION.md#choose-a-host-for-px4-simulation). A Mac and a Linux guest have separate loopback addresses. The combined VM route is unverified. |
 
-The full run used Windows with WSL 2. On native Ubuntu, use the [Ubuntu commands](XPLANE_PX4.md)
+The full run used Windows with WSL 2. On native Ubuntu, use the [Ubuntu commands](XPLANE_PX4.md#install-the-telemetry-tools)
 and skip the WSL relay. Verify X11 capture before adding telemetry. For macOS, validate
 the camera first. No cross-host command or video route is assumed here.
 

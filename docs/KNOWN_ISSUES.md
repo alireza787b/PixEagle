@@ -6,11 +6,8 @@ This file tracks verified, user-facing issues that are not fully solved yet.
 
 ### Windows browser playback and simulator capture
 
-If Auto stays blank after login, select WebSocket. A headless Edge test
-showed no video in Auto during a short check. WebSocket displayed frames.
-[Simulator capture](WINDOWS_SITL_XPLANE.md) stopped when Remote Desktop
-disconnected. Reconnect and turn **Simulator** back on in X-Plane Stream.
-PixEagle recovered without a restart once the same local link was live.
+Auto showed a blank video in a headless Edge test. Remote Desktop disconnection also interrupted simulator capture.
+See [video recovery](XPLANE_REFERENCE.md#fix-a-picture).
 
 ### QGroundControl monitor timing
 

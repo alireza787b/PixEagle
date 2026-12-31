@@ -1,6 +1,6 @@
 # Windows setup help
 
-[First install and sample video](WINDOWS_SETUP.md) · [X-Plane camera](WINDOWS_SITL_XPLANE.md)
+[Documentation index](README.md) · [First install and sample video](WINDOWS_SETUP.md) · [X-Plane camera](WINDOWS_SITL_XPLANE.md)
 
 ## Check the tools
 
@@ -62,8 +62,39 @@ in place of the PowerShell assignment. The batch commands work in either shell.
    For an in-place update, move the failed folder aside, restore the backup to
    the original path with its account permissions, then check login and video.
 
-**Port busy?** Check for another lab on 3040 or 5077, including WSL. Stop it
-from its own folder. Leave unknown processes alone.
+## Fix a startup problem
+
+Use [the PowerShell window above](#manage-an-existing-installation) for these checks.
+
+| Message or symptom | What to do |
+| --- | --- |
+| Preview opt-in missing | Run the two commands under **Manage an existing installation** in this window. |
+| Python or Node missing | [Check the tools](#check-the-tools). After installing, reopen PowerShell and run the repair command. |
+| Port busy | Check for a second dashboard in Windows or Ubuntu. Stop it from its own folder. Leave unknown processes alone. |
+| Incomplete `.venv` or failed dashboard build | Follow [Update or recover](#update-or-recover). Keep `dashboard\package-lock.json` intact. |
+| Startup times out | Check status and logs in the table above. Fix the reported problem before restarting. |
+| Another device cannot sign in | The preview only accepts connections from this computer. |
+| Simulator picture blank or frozen | [Check the camera link](XPLANE_REFERENCE.md#fix-a-picture). |
+
+<details>
+<summary>Identify the program using a port</summary>
+
+```powershell
+Get-NetTCPConnection -State Listen |
+  Where-Object LocalPort -In 3040,5077,8088,50051 |
+  Select-Object LocalAddress,LocalPort,OwningProcess
+```
+
+</details>
+
+<details>
+<summary>Optional binary download failed</summary>
+
+With PixEagle stopped, run `.\scripts\init.bat --with-sidecars`.
+This verifies downloads only. See the [binary policy](setup/binary-download-policy.md).
+The Windows preview does not start these services.
+
+</details>
 
 ## Go back to the sample
 
@@ -73,12 +104,4 @@ pre-camera backup as `configs\config.yaml`. Start PixEagle again.
 
 ## Scope of the preview
 
-Windows 11 tests covered a fresh GitHub clone with cached dependencies,
-an upgrade that preserved settings, login, bundled video and
-[loopback RTSP](WINDOWS_SITL_XPLANE.md) with CSRT.
-Native video decoding reached about 30 fps on the live ALIA feed.
-The combined video and PX4 session ran in Ubuntu.
-
-Leave LAN access, hardware cameras, Full AI, services, MDS and vehicle connections
-to qualified setups. [Optional binaries](setup/binary-download-policy.md) are
-download-only here. The installer verifies SHA-256 and never tries fallback release tags.
+[Windows video](WINDOWS_SETUP.md) runs locally. The [full simulator lab](XPLANE_PX4.md) runs PixEagle in Ubuntu.

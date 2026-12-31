@@ -2,6 +2,8 @@
 
 ## Start here
 
+For [parked ALIA video and telemetry](../../XPLANE_PX4.md), use the separate lab guide. The checks below cover formal validation.
+
 Software-in-the-loop (SITL) runs PX4 on your computer. Use a dedicated
 [Linux or Ubuntu WSL 2 lab](../../../README.md#linux). Disconnect aircraft
 and radio links. Keep the vehicle disarmed and Following off.
@@ -22,7 +24,6 @@ nothing. Choose **one** next step.
   before running the container check. Use only one PX4 instance.
 - **3D world** — check `make sitl-gazebo-dry-run`, then follow the
   [Gazebo guide](#opt-in-px4-gazebo-visual-profile).
-- **X-Plane 12** — use the [manual ALIA lab](../../WINDOWS_SITL_XPLANE.md).
 
 For validation save the plan, commands, versions, configuration, route map,
 PixEagle status, MAVLink health and PX4 logs together. A working video or

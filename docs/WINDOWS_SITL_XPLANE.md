@@ -18,20 +18,17 @@ Start here for video only. [Already set up?](#next-session-and-shutdown)
 
 ### Check the ALIA FPV preset
 
-1. With X-Plane closed, back up `px4xplane\64\config.ini` outside the plugin folder.
-2. Open the original in Notepad. Find `[Alia250]` and then `cameraViews`.
-3. If **ALIA FPV** is missing, paste this at the **end of the same line**, including the semicolon. Save the file.
-
-```ini
-; ALIA FPV|5.0|0.0|0.7|0.0|0.0|0.0|0.90|body
-```
+**PX4-XPlane 4.5.1 needs one extra camera setting.**
+Open [Forward camera → Missing ALIA FPV?](https://github.com/alireza787b/px4xplane/blob/master/docs/ALIA_XPLANE12_TEST.md#forward-camera).
+Expand **Missing ALIA FPV?** and follow just that box to add the preset. Return here before **Setup**.
+If **ALIA FPV** already appears in Camera Views, skip this step.
 
 ## Start the camera
 
 1. In X-Plane choose **New Flight → ALIA 250** and a parking spot, such as **KPDX, gate A1**. Stay parked.
 2. Open **Plugins → PX4 X-Plane → Airframes → Alia 250**. Look for the star. In the same plugin choose **Camera Views → ALIA FPV**.
-3. Open **Plugins → X-Plane Stream → Open streams**. Set **Network → This computer only → Apply**. Choose **Light**.
-4. Click **Off** beside **Simulator** to turn it on. Wait for **Streaming**. Keep the simulator visible. If [MediaMTX asks for network access](https://github.com/alireza787b/xplane-stream/blob/main/docs/troubleshooting.md#first-time-permissions), leave public access off.
+3. Open **Plugins → X-Plane Stream → Open streams**. Follow [steps 1–3 of local playback](https://github.com/alireza787b/xplane-stream/blob/main/docs/quick-start.md#watch-on-this-computer) using **This computer only** and **Light**.
+4. Stop at **Streaming**. Leave the panel open until PixEagle asks for the link. Skip VLC. Keep the simulator visible. If [MediaMTX asks for network access](https://github.com/alireza787b/xplane-stream/blob/main/docs/troubleshooting.md#first-time-permissions), leave public access off.
 
 <details>
 <summary>Show the camera and stream buttons</summary>
@@ -45,7 +42,7 @@ Start here for video only. [Already set up?](#next-session-and-shutdown)
 
 ## Connect PixEagle
 
-Using Ubuntu for PX4? [Continue in Ubuntu](XPLANE_PX4.md#start-the-lab).
+**Using Ubuntu for PX4?** [Finish first-time setup](XPLANE_PX4.md#prepare-ubuntu-and-qgc) or [return to tab 1](XPLANE_PX4.md#tab-1-camera). Skip the PowerShell steps below.
 
 With PixEagle stopped, paste this block into **Windows PowerShell**. Wait for the prompt.
 
@@ -72,10 +69,13 @@ If that succeeds, run `.\scripts\run.bat`. Open [PixEagle](http://127.0.0.1:3040
 
 ![A parked tug selected in PixEagle](assets/training/alia-fpv-tracking.png)
 
+**Using Ubuntu?** [Return to the PX4 shutdown steps](XPLANE_PX4.md#shutdown).
+
 ## Next session and shutdown
 
 **Stop** · End tracking. Run `.\scripts\stop.bat` in the same window. Reopen **Open streams** and click **On** beside **Simulator**.
 
-**Next time** · [Start the camera](#start-the-camera), then [start PixEagle](WINDOWS_SETUP.md#start-pixeagle). Repeat [Connect PixEagle](#connect-pixeagle) only if the link changes.
+**Next time** · [Start the camera](#start-the-camera) and check **Link → This computer** before starting PixEagle.
+If the address changed, [save the new link](#connect-pixeagle). Otherwise close the panel and [start PixEagle](WINDOWS_SETUP.md#start-pixeagle).
 
-**Optional** · [Add PX4 and QGroundControl in Ubuntu](XPLANE_PX4.md) · [Downloads, troubleshooting and other platforms](XPLANE_REFERENCE.md)
+[Documentation index](README.md) · [Add PX4 and QGroundControl in Ubuntu](XPLANE_PX4.md) · [Troubleshooting](XPLANE_REFERENCE.md)

@@ -10,7 +10,11 @@
 
 [Windows help](WINDOWS_MAINTENANCE.md) · [X-Plane troubleshooting](XPLANE_REFERENCE.md) · [Main README](../README.md) · [Changelog](../CHANGELOG.md)
 
-## Setup and developer guides
+## Reference by topic
+
+[Video and cameras](video/README.md) · [Flight simulator validation](drone-interface/04-infrastructure/sitl-setup.md) · [PX4 interface](drone-interface/README.md) · [Trackers](#tracker-system) · [Followers](#follower-system) · [Developer documentation](#developer-documentation)
+
+## Setup and deployment
 
 | Guide | Description |
 |-------|-------------|
