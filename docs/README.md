@@ -1,21 +1,16 @@
 # PixEagle Documentation
 
-Welcome to the PixEagle documentation. This guide will help you find the information you need.
+## Start here
 
-**Coming soon: native GCS compatibility.** See the
-[Gazebo SITL preview](../README.md#coming-soon-native-gcs-support) and the
-[development workflow](followers/05-development/ubuntu-training-platform.md).
+| First task | Guide |
+| --- | --- |
+| Track an object in a sample video | [Windows 11](WINDOWS_SETUP.md) or [Linux](../README.md#linux) |
+| See a live simulator camera | [X-Plane 12 on Windows](WINDOWS_SITL_XPLANE.md) |
+| Add simulated aircraft data | [PX4 and QGroundControl](XPLANE_PX4.md) |
 
-## Quick Links
+[Windows help](WINDOWS_MAINTENANCE.md) · [X-Plane troubleshooting](XPLANE_REFERENCE.md) · [Main README](../README.md) · [Changelog](../CHANGELOG.md)
 
-| Document | Description |
-|----------|-------------|
-| [Main README](../README.md) | Quick start and overview |
-| [CHANGELOG](../CHANGELOG.md) | Version history and updates |
-
----
-
-## Getting Started
+## Setup and developer guides
 
 | Guide | Description |
 |-------|-------------|
@@ -35,8 +30,6 @@ Welcome to the PixEagle documentation. This guide will help you find the informa
 | [Service Management](SERVICE_MANAGEMENT.md) | systemd + tmux production operations |
 | [Troubleshooting](TROUBLESHOOTING.md) | Common issues and solutions |
 | [Known Issues / TODO](KNOWN_ISSUES.md) | Verified open issues being tracked |
-| [Windows 11 Core preview](WINDOWS_SETUP.md) | Install, start, update and repair the local video lab |
-| [X-Plane 12 and PX4 SITL](WINDOWS_SITL_XPLANE.md) | Preview versions, illustrated ALIA setup and daily checklist |
 
 ---
 

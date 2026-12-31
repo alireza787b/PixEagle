@@ -9,45 +9,18 @@ software for PX4 drones and UAV companion computers.**
 [![Linux](https://img.shields.io/badge/Linux-x86__64%20%7C%20ARM64-3DA639.svg)](docs/INSTALLATION.md)
 [![Windows](https://img.shields.io/badge/Windows%2011-Core%20preview-6B7280.svg)](docs/WINDOWS_SETUP.md)
 
-PixEagle connects camera input to target state, follower command intent,
-operator telemetry, and guarded PX4 integration. Its modular Python and React
-stack combines OpenCV, YOLO, MAVSDK, MAVLink, FastAPI, and browser video
-streaming for education, research, companion-computer prototyping, and custom
-UAV vision projects.
-
-**[Watch](#watch-pixeagle)** | **[Quick start](#quick-start)** |
-**[Explore capabilities](#what-pixeagle-provides)** |
-**[Read the docs](docs/README.md)** | **[Collaborate](#collaborate)**
-
-## Watch PixEagle
-
-[![PixEagle computer vision drone tracking demo](https://img.youtube.com/vi/vJn27WEXQJw/maxresdefault.jpg)](https://www.youtube.com/watch?v=vJn27WEXQJw)
-
-[Watch the PixEagle playlist](https://www.youtube.com/playlist?list=PLVZvZdBQdm_4oain9--ClKioiZrq64-Ky)
-or see the
-[PX4 and MAVLink routing tutorial](https://www.youtube.com/watch?v=_QEWpoy6HSo).
-A new PixEagle v7 walkthrough is planned; the repository documentation remains
-the source of truth for current setup and safety behavior.
-
-## Coming Soon: Native GCS Support
-
-Select targets from live video, control following, and adjust session speed
-inside QGroundControl. Native GCS compatibility is in development; the preview
-below shows the custom interface during a **Gazebo SITL** tailsitter flight.
-
-![PixEagle GCS development preview during a Gazebo SITL tailsitter flight](docs/assets/training/pixeagle-qgc-gazebo-sitl.png)
-
-Explore the [simulator workflow](docs/followers/05-development/ubuntu-training-platform.md)
-and [gimbal-vector guidance](docs/followers/02-reference/gm-velocity-vector.md).
-The preview shows simulated flight, not a released hardware integration.
-
 ## Quick Start
+
+Try the included video first. You can draw a box around a moving object and watch PixEagle track it. No aircraft is needed.
 
 | I want to… | Start here |
 | --- | --- |
-| Try tracking on Linux or prepare for PX4 simulation | [Linux or Ubuntu on Windows](#linux) |
-| Try video tracking in Windows PowerShell | [Windows 11 Core preview](docs/WINDOWS_SETUP.md) |
-| Run a simulator | [PX4 software-in-the-loop (SITL)](docs/drone-interface/04-infrastructure/sitl-setup.md) or [X-Plane 12 and ALIA lab](docs/WINDOWS_SITL_XPLANE.md) |
+| Try tracking on Windows 11 | [Windows sample video](docs/WINDOWS_SETUP.md) |
+| Try tracking on Linux | [Linux sample video](#linux) |
+| See the ALIA camera in PixEagle | [X-Plane 12 on Windows](docs/WINDOWS_SITL_XPLANE.md) |
+| Add simulated aircraft data to the camera | [PX4 and QGroundControl on Windows with Ubuntu](docs/XPLANE_PX4.md) |
+
+[Watch a demo](#watch-pixeagle) · [Documentation](docs/README.md) · [Other PX4 simulations](docs/drone-interface/04-infrastructure/sitl-setup.md)
 
 ### Linux
 
@@ -64,8 +37,9 @@ Use a Debian-family Linux terminal (x86_64 or ARM64). On Windows, open
    startup extras. Accept the browser demo, type `l` (lowercase L) for this
    computer only and choose a private login.
 3. Open the printed address, usually [127.0.0.1:3040](http://127.0.0.1:3040).
-   Sign in and draw a box around a moving object. The first run uses a looping
-   video with flight commands blocked. No aircraft is needed.
+   Sign in and check **Following: OFF** and **Command: Blocked**. If the clip is blank,
+   select **Protocol → WebSocket**. Click **Select Target** if shown and drag a box around
+   a moving object. Look for **Tracking: Active**. Click **Abort All** to stop tracking.
 
 <details>
 <summary>Show the installer choices for Core and local access</summary>
@@ -99,12 +73,33 @@ for services, Raspberry Pi, Full AI and production guidance.
 
 ### Windows 11
 
-Use the [Experimental Core local preview](docs/WINDOWS_SETUP.md#install-the-preview) for video.
-For the [parked ALIA lab](docs/WINDOWS_SITL_XPLANE.md), start with the listed preview versions.
-Linux is the maintained deployment platform. For PX4 use Ubuntu in WSL 2.
-Run only one PixEagle dashboard at a time.
+Use the [experimental Core preview](docs/WINDOWS_SETUP.md#install-the-preview) for video.
+For [PX4 simulation](docs/XPLANE_PX4.md), run PixEagle in Ubuntu instead.
+Keep only one dashboard running at a time.
 
 For a standalone camera or MDS companion, see [camera-only setup](docs/setup/setup-profiles.md#camera-only-operation).
+
+## Watch PixEagle
+
+[![PixEagle computer vision drone tracking demo](https://img.youtube.com/vi/vJn27WEXQJw/maxresdefault.jpg)](https://www.youtube.com/watch?v=vJn27WEXQJw)
+
+[Watch the PixEagle playlist](https://www.youtube.com/playlist?list=PLVZvZdBQdm_4oain9--ClKioiZrq64-Ky)
+or see the
+[PX4 and MAVLink routing tutorial](https://www.youtube.com/watch?v=_QEWpoy6HSo).
+A new PixEagle v7 walkthrough is planned; the repository documentation remains
+the source of truth for current setup and safety behavior.
+
+## Coming Soon: Native GCS Support
+
+Select targets from live video, control following, and adjust session speed
+inside QGroundControl. Native GCS compatibility is in development; the preview
+below shows the custom interface during a **Gazebo SITL** tailsitter flight.
+
+![PixEagle GCS development preview during a Gazebo SITL tailsitter flight](docs/assets/training/pixeagle-qgc-gazebo-sitl.png)
+
+Explore the [simulator workflow](docs/followers/05-development/ubuntu-training-platform.md)
+and [gimbal-vector guidance](docs/followers/02-reference/gm-velocity-vector.md).
+The preview shows simulated flight, not a released hardware integration.
 
 ## What PixEagle Provides
 

@@ -8,6 +8,8 @@ The rest of this page covers advanced Linux options. For PowerShell, use
 
 ### Ubuntu on Windows
 
+For the [parked ALIA lab](XPLANE_PX4.md#prepare-once), follow its Ubuntu 22.04 steps.
+
 In PowerShell, run `wsl -l -v`. If Ubuntu is listed with version **2**, open
 Ubuntu from Start. Otherwise, for a new installation run `wsl --install -d Ubuntu`
 in administrator PowerShell. Restart if prompted, open Ubuntu and create your
@@ -153,7 +155,7 @@ build. Use Gazebo when you need its visual world or sensor simulation.
 | macOS | Run PixEagle and the simulator in the same Ubuntu VM or remote Linux host. Open that Linux dashboard from the Mac browser. Check the simulator build for the guest architecture. |
 | Linux companion | Use the Linux companion setup for the required services. Use a separate simulation environment for the desktop lab. [Companion and camera profiles](setup/setup-profiles.md#camera-only-operation) |
 
-For the ALIA camera, see the [X-Plane host options and illustrated steps](WINDOWS_SITL_XPLANE.md).
+For the ALIA camera, see the [Windows camera guide](WINDOWS_SITL_XPLANE.md) and [host options](XPLANE_REFERENCE.md#verified-versions-and-other-platforms).
 
 Co-locating the runtime and simulator lets each use the documented Linux
 MAVLink settings. A separate VM or container needs an explicit UDP path from
