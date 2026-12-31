@@ -83,6 +83,8 @@ VideoSource:
   #   - auto: Let GStreamer choose (may fall back to UDP which can cause issues)
   # If you see "Invalid input packet" or "no frame!" errors, switch to tcp
   RTSP_PROTOCOL: tcp
+  # Live RTSP_OPENCV only. Skip superseded frames if processing falls behind.
+  RTSP_LATEST_FRAME: false
 
   # RTSP_LATENCY: Buffer time in milliseconds
   #   - 200: Recommended for stable streaming (good balance)

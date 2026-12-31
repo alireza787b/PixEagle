@@ -130,6 +130,7 @@ def _profile_xplane_stream(args: argparse.Namespace) -> dict[tuple[str, ...], An
         ("VideoSource", "VIDEO_SOURCE_TYPE"): "RTSP_OPENCV",
         ("VideoSource", "RTSP_URL"): args.rtsp_url,
         ("VideoSource", "RTSP_PROTOCOL"): "tcp",
+        ("VideoSource", "RTSP_LATEST_FRAME"): True,
         ("VideoSource", "USE_GSTREAMER"): False,
         ("FOLLOWER_CIRCUIT_BREAKER",): True,
     }

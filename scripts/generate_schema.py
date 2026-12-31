@@ -881,6 +881,15 @@ SCHEMA_OVERRIDES = {
             'control, config, logs, WebRTC signaling, or media-health APIs'
         ),
     },
+    'VideoSource.RTSP_PROTOCOL': {
+        'description': 'RTSP transport protocol for supported sources (tcp or udp).',
+        'reload_tier': 'system_restart', 'reboot_required': True,
+    },
+    'VideoSource.RTSP_LATEST_FRAME': {
+        'description': ('Continuously decode live RTSP_OPENCV input and keep only the '
+                        'newest frame. Enable for X-Plane Stream. Leave off for replay.'),
+        'reload_tier': 'system_restart', 'reboot_required': True,
+    },
     'VideoSource.NATIVE_CAPTURE_RESOLUTION': {
         'description': ('Keep native file/RTSP pixels for display. CAPTURE_WIDTH and '
                         'CAPTURE_HEIGHT remain the analysis size. Other camera inputs '
