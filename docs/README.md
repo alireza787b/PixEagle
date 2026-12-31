@@ -29,7 +29,7 @@ The [public QGroundControl lab](XPLANE_PX4.md#qgroundcontrol-on-the-simulator-ho
 
 | Guide | Description |
 |-------|-------------|
-| [Installation Guide](INSTALLATION.md) | Advanced Linux options, updates and repairs |
+| [Installation Guide](INSTALLATION.md) | Advanced Linux options, [updates and repairs](INSTALLATION.md#running-pixeagle) |
 | [Local Follower Test](drone-interface/06-development/follower-command-preview.md) | Included-video tracker/follower test with no PX4/MAVSDK publication |
 | [Detection Model Catalog](MODEL_CATALOG.md) | Supported baselines and reviewed aerial, maritime, aircraft, and small-object candidates |
 | [Model Setup](MODEL_SETUP.md) | Trusted local detect/OBB model setup and readiness proof |
