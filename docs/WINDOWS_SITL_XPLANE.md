@@ -132,8 +132,10 @@ bash scripts/run.sh --no-attach -m -k
 make status
 ```
 
-**Browser** — open [the dashboard](http://127.0.0.1:3040), sign in and
-choose **WebSocket**. Verify the scene matches X-Plane. With CSRT selected,
+**Browser** — open [the dashboard](http://127.0.0.1:3040) and sign in.
+The profile defaults to **WebSocket**. If the picture stays blank, select
+it under **Protocol**. Switch camera views, return to **ALIA FPV** and
+confirm the dashboard follows both changes. With CSRT selected,
 draw a box around a ground vehicle. Look for **Tracking active**, then
 stop tracking. Leave Following off.
 
@@ -203,7 +205,7 @@ identity or isolation changes, end the session immediately.
 | Symptom | Check |
 | --- | --- |
 | Video falls behind | Keep **Light** and **WebSocket**. Stop PixEagle, reapply the current profile, restart and switch camera views twice. Check again after 15 minutes. |
-| Video stops after Remote Desktop disconnects | Reconnect to the same desktop, restore X-Plane and turn **Simulator** back on. Check the URL. PixEagle retries automatically. |
+| Picture freezes over Remote Desktop | Stop tracking. Keep the same Windows session unlocked and visible. Restart **Simulator** streaming. Even a connected session can be locked. Verify a camera change before continuing. |
 | VLC works, dashboard blank | Check the copied path, relay port, `py.exe -3 --version` in Ubuntu and WebSocket playback. Restart PixEagle after the publisher. |
 | Port 8554 busy | Stop the WSL relay, start Simulator on Windows, then restart the relay. |
 | PX4 waiting | Confirm Connect to SITL, the simulator host and TCP 4560. Allow time for retries. One WSL run took 30 seconds. |

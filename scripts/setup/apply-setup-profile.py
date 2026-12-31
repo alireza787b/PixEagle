@@ -132,6 +132,8 @@ def _profile_xplane_stream(args: argparse.Namespace) -> dict[tuple[str, ...], An
         ("VideoSource", "RTSP_PROTOCOL"): "tcp",
         ("VideoSource", "RTSP_LATEST_FRAME"): True,
         ("VideoSource", "USE_GSTREAMER"): False,
+        # Local WSL viewers can otherwise wait for WebRTC negotiation to time out.
+        ("Streaming", "DEFAULT_PROTOCOL"): "websocket",
         ("FOLLOWER_CIRCUIT_BREAKER",): True,
     }
 
