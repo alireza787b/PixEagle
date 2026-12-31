@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## Version 7.8.0 (2026-12-31) - Windows preview and X-Plane camera lab
+
 - Fix Windows Python selection, quoting, account permissions and interrupted
   setup repair. Keep shell manifests readable in Windows checkouts.
 - Add an experimental X-Plane Stream profile, local WSL video relay and

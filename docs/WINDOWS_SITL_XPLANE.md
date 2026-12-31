@@ -7,28 +7,19 @@ Start here for video only. [Already set up?](#next-session-and-shutdown)
 
 1. [Install PixEagle and try the sample video](WINDOWS_SETUP.md). Stop PixEagle and come back here. Skip this step if you are following the Ubuntu lab.
 2. Close X-Plane. Open your **X-Plane 12 → Resources → plugins** folder.
-3. Install these two folders. If replacing a plugin, [back it up](XPLANE_REFERENCE.md#plugin-downloads) first. Leave other plugins alone.
+3. [Back up any older copies](XPLANE_REFERENCE.md#plugin-downloads). Download both ZIPs below. Extract each once and copy the listed folder into **plugins**.
 
-| Windows download | What to put in **plugins** |
+| Windows download | Folder to copy |
 | --- | --- |
-| [PX4-XPlane 4.5.1](https://github.com/alireza787b/px4xplane/releases/download/v4.5.1/px4xplane-windows-v4.5.1.zip) | Extract the ZIP. Copy the whole **px4xplane** folder. |
-| [X-Plane Stream for Windows](https://github.com/alireza787b/xplane-stream/actions/runs/52875154744/artifacts/18293961206) | Sign in to GitHub. Extract the ZIP, then the ZIP inside it. Copy the whole **X-Plane Stream** folder. |
-
-[Download unavailable?](XPLANE_REFERENCE.md#plugin-downloads)
-
-### Check the ALIA FPV preset
-
-**PX4-XPlane 4.5.1 needs one extra camera setting.**
-Open [Forward camera → Missing ALIA FPV?](https://github.com/alireza787b/px4xplane/blob/master/docs/ALIA_XPLANE12_TEST.md#forward-camera).
-Expand **Missing ALIA FPV?** and follow just that box to add the preset. Return here before **Setup**.
-If **ALIA FPV** already appears in Camera Views, skip this step.
+| [PX4-XPlane 4.6.0](https://github.com/alireza787b/px4xplane/releases/download/v4.6.0/px4xplane-windows-v4.6.0.zip) | **px4xplane** |
+| [X-Plane Stream 0.2.0 beta 4](https://github.com/alireza787b/xplane-stream/releases/download/v0.2.0-beta.4/xplane-stream-v0.2.0-beta.4-windows-x64.zip) | **X-Plane Stream** |
 
 ## Start the camera
 
 1. In X-Plane choose **New Flight → ALIA 250** and a parking spot, such as **KPDX, gate A1**. Stay parked.
-2. Open **Plugins → PX4 X-Plane → Airframes → Alia 250**. Look for the star. In the same plugin choose **Camera Views → ALIA FPV**.
-3. Open **Plugins → X-Plane Stream → Open streams**. Follow [steps 1–3 of local playback](https://github.com/alireza787b/xplane-stream/blob/main/docs/quick-start.md#watch-on-this-computer) using **This computer only** and **Light**.
-4. Stop at **Streaming**. Leave the panel open until PixEagle asks for the link. Skip VLC. Keep the simulator visible. If [MediaMTX asks for network access](https://github.com/alireza787b/xplane-stream/blob/main/docs/troubleshooting.md#first-time-permissions), leave public access off.
+2. Open **Plugins → PX4 X-Plane → Airframes → Alia 250**. Look for the star. In the same plugin choose **Camera Views → ALIA FPV**. [Missing the view?](https://github.com/alireza787b/px4xplane/blob/v4.6.0/docs/ALIA_XPLANE12_TEST.md#forward-camera)
+3. Open **Plugins → X-Plane Stream → Open streams**. Follow [steps 1–3 of local playback](https://github.com/alireza787b/xplane-stream/blob/v0.2.0-beta.4/docs/quick-start.md#watch-on-this-computer) using **This computer only** and **Light**.
+4. Stop at **Streaming**. Leave the panel open until PixEagle asks for the link. Skip VLC. Keep the simulator visible. If [MediaMTX asks for network access](https://github.com/alireza787b/xplane-stream/blob/v0.2.0-beta.4/docs/troubleshooting.md#first-time-permissions), leave public access off.
 
 <details>
 <summary>Show the camera and stream buttons</summary>
