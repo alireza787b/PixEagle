@@ -55,6 +55,15 @@ const StreamingStatusIndicator = () => {
     return clients[ids[0]].quality;
   };
 
+  // The player can retain its last picture even after publication stops.
+  // Only warn on frame issues, never on a transport or API error alone.
+  const issues = fetchError ? [] : status?.healthIssues || [];
+  const videoWarning = issues.includes('active_media_clients_without_published_frame')
+    ? 'No video frames. Check the source.'
+    : issues.includes('published_frame_stale')
+      ? 'Video stalled. Check the source.'
+      : null;
+
   const repQuality = getRepQuality();
 
   const chipLabel = repQuality !== null && status?.consumerGuidance === 'serving_media'
@@ -77,6 +86,12 @@ const StreamingStatusIndicator = () => {
           sx={{ cursor: 'pointer', fontFamily: 'monospace', fontSize: '0.75rem' }}
         />
       </Box>
+
+      {videoWarning && (
+        <Typography role="alert" variant="body2" color="error" sx={{ mt: 0.5, fontWeight: 700 }}>
+          {videoWarning}
+        </Typography>
+      )}
 
       {/* Expanded detail panel */}
       <Collapse in={expanded}>

@@ -101,6 +101,8 @@ class VideoHandler:
         self._async_latest_frame = None
         self._async_latest_frame_sequence = 0
         self._async_consumed_frame_sequence = 0
+        self._async_skipped_frames = 0
+        self._async_rtsp_owner = False
         self._async_latest_frame_time: Optional[float] = None
         self._async_latest_capture_monotonic: Optional[float] = None
 
@@ -551,14 +553,17 @@ class VideoHandler:
 
     def _should_use_async_capture(self) -> bool:
         """Keep live socket reads off the frame, API and flight-control loops."""
-        return str(getattr(Parameters, "VIDEO_SOURCE_TYPE", "")).upper() == "GAZEBO_CAMERA" or (
-            str(getattr(Parameters, "VIDEO_SOURCE_TYPE", "") or "").upper() == "UDP_STREAM"
+        source = str(getattr(Parameters, "VIDEO_SOURCE_TYPE", "")).upper()
+        if source == "RTSP_OPENCV":
+            return getattr(Parameters, "RTSP_LATEST_FRAME", False) is True
+        return source == "GAZEBO_CAMERA" or (
+            source == "UDP_STREAM"
             and bool(getattr(Parameters, "USE_GSTREAMER", False))
         )
 
     def _initialize_async_capture(self) -> int:
         """
-        Start UDP/GStreamer capture in a daemon reader.
+        Start live capture in a daemon reader with a single replaceable frame.
 
         OpenCV's GStreamer backend can block both while opening a UDP receiver
         with no sender and while reading after the sender stops. Keeping that
@@ -571,7 +576,8 @@ class VideoHandler:
         )
         self.fps = Parameters.CAPTURE_FPS or Parameters.DEFAULT_FPS
         self._effective_fps = self.fps
-        label = "gazebo_transport" if Parameters.VIDEO_SOURCE_TYPE == "GAZEBO_CAMERA" else "udp_gstreamer"
+        label = {"GAZEBO_CAMERA": "gazebo_transport", "RTSP_OPENCV": "rtsp_opencv"}.get(
+            Parameters.VIDEO_SOURCE_TYPE, "udp_gstreamer")
         self._capture_mode = label + "_async"
         self._last_pipeline_strategy = label + "_async_reader"
         self._last_capture_error = None
@@ -586,7 +592,7 @@ class VideoHandler:
         return delay_frame
 
     def _start_async_capture_reader(self) -> None:
-        """Start the UDP reader thread, replacing stale stopped generations."""
+        """Start the live reader thread, replacing stale stopped generations."""
         with self._async_capture_lock:
             if (
                 self._async_capture_thread
@@ -603,6 +609,7 @@ class VideoHandler:
             self._async_latest_frame = None
             self._async_latest_frame_sequence = 0
             self._async_consumed_frame_sequence = 0
+            self._async_skipped_frames = 0
             self._async_latest_frame_time = None
             self._async_latest_capture_monotonic = None
             self._async_latest_source_sample = None
@@ -625,21 +632,31 @@ class VideoHandler:
         generation: int,
         stop_event: threading.Event,
     ) -> None:
-        """Own blocking OpenCV/GStreamer UDP open/read calls."""
+        """Continuously drain the source, independently of tracking and display."""
         cap = None
         try:
             gazebo_source = Parameters.VIDEO_SOURCE_TYPE == "GAZEBO_CAMERA"
-            pipeline = None if gazebo_source else self._build_gstreamer_udp_pipeline()
+            rtsp = Parameters.VIDEO_SOURCE_TYPE == "RTSP_OPENCV"
             logger.debug("Asynchronous capture source: %s", Parameters.VIDEO_SOURCE_TYPE)
             with self._async_capture_lock:
                 if self._async_generation_is_active(generation):
                     self._async_capture_opening = True
-            cap = (self._create_gazebo_capture(False) if gazebo_source
-                   else self._open_capture(pipeline, cv2.CAP_GSTREAMER, source_type='UDP_STREAM'))
+            if rtsp:
+                # FFmpeg frame threading otherwise buffers several frames on many-core hosts.
+                cap = self._open_capture(
+                    Parameters.RTSP_URL, cv2.CAP_FFMPEG,
+                    [cv2.CAP_PROP_N_THREADS, 1, cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, 3000,
+                     cv2.CAP_PROP_READ_TIMEOUT_MSEC, 1500], source_type="RTSP_OPENCV")
+            elif gazebo_source:
+                cap = self._create_gazebo_capture(False)
+            else:
+                cap = self._open_capture(self._build_gstreamer_udp_pipeline(), cv2.CAP_GSTREAMER,
+                                         source_type="UDP_STREAM")
             with self._async_capture_lock:
                 if self._async_generation_is_active(generation):
                     self._async_capture_opening = False
                     self.cap = cap
+                    self._async_rtsp_owner = rtsp
 
             if stop_event.is_set() or not self._async_generation_is_active(generation):
                 return
@@ -665,6 +682,7 @@ class VideoHandler:
                     captured_at, source_sample = sample.received_at_monotonic_s, sample.source_sample
                 else:
                     ret, frame = cap.read()
+                    captured_at = time.monotonic()
                 if stop_event.is_set() or not self._async_generation_is_active(generation):
                     break
                 if ret and frame is not None:
@@ -677,6 +695,9 @@ class VideoHandler:
                             self._async_latest_capture_monotonic = time.monotonic() if captured_at is None else captured_at
                             self._async_latest_source_sample = source_sample
                 else:
+                    if rtsp:
+                        self._last_capture_error = "RTSP reader disconnected"
+                        break
                     self._last_capture_error = "UDP GStreamer async frame read returned no data"
                     time.sleep(0.02)
         except Exception as e:
@@ -689,11 +710,12 @@ class VideoHandler:
             with self._async_capture_lock:
                 if self._async_generation_is_active(generation):
                     self._async_capture_opening = False
+                    if self.cap is cap:
+                        self.cap = None
+                        self._async_rtsp_owner = False
             if cap:
                 self._release_capture_object(cap)
             with self._async_capture_lock:
-                if self.cap is cap and self._async_generation_is_active(generation):
-                    self.cap = None
                 if (
                     self._async_generation_is_active(generation)
                     and self._async_capture_thread is threading.current_thread()
@@ -718,26 +740,32 @@ class VideoHandler:
             if (generation > 0 and not self._async_capture_stop.is_set()
                     and self._async_capture_thread is None and time.time() >= self._next_recovery_time):
                 return self._attempt_recovery()
-            if frame is not None and sequence > self._async_consumed_frame_sequence:
+            rtsp = Parameters.VIDEO_SOURCE_TYPE == "RTSP_OPENCV"
+            stale = rtsp and (not connection_open or capture_monotonic is None
+                              or time.monotonic() - capture_monotonic >= self._connection_timeout)
+            if frame is not None and not stale and sequence > self._async_consumed_frame_sequence:
+                self._async_skipped_frames += sequence - self._async_consumed_frame_sequence - 1
                 self._async_consumed_frame_sequence = sequence
                 self.current_raw_frame = frame
                 self.frame_history.append(frame.copy())
                 self._reset_failure_counters(captured_at=capture_monotonic, source_sample=source_sample)
+                self._last_frame_status["async_skipped_frames"] = self._async_skipped_frames
                 if frame_time is not None:
                     self._last_successful_frame_time = frame_time
                     self._last_frame_status["last_successful_frame_time"] = frame_time
                 return frame
 
             current_time = time.time()
-            prefix = "gazebo_async" if Parameters.VIDEO_SOURCE_TYPE == "GAZEBO_CAMERA" else "udp_async"
+            prefix = {"GAZEBO_CAMERA": "gazebo_async", "RTSP_OPENCV": "rtsp_async"}.get(
+                Parameters.VIDEO_SOURCE_TYPE, "udp_async")
             if frame_time is None:
                 reason = prefix + "_waiting_for_first_frame"
-            elif current_time - frame_time >= self._connection_timeout:
+            elif stale or current_time - frame_time >= self._connection_timeout:
                 reason = prefix + "_frame_stale"
             else:
                 reason = prefix + "_awaiting_new_frame"
 
-            waiting = bool(frame is not None and connection_open and not opening
+            waiting = bool(frame is not None and not stale and connection_open and not opening
                 and sequence == self._async_consumed_frame_sequence
                 and self._async_capture_thread is not None and self._async_capture_thread.is_alive()
                 and not self._async_capture_stop.is_set()
@@ -752,6 +780,7 @@ class VideoHandler:
                 "async_capture_opening": opening,
                 "async_latest_frame_sequence": sequence,
                 "async_consumed_frame_sequence": self._async_consumed_frame_sequence,
+                "async_skipped_frames": self._async_skipped_frames,
             })
             return cached_frame
     
@@ -1978,10 +2007,13 @@ class VideoHandler:
 
         self._is_recovering = True
         self._recovery_attempts += 1
-        backoff_seconds = min(
-            self._recovery_backoff_max,
-            self._recovery_backoff_base * (2 ** max(0, self._recovery_attempts - 1))
-        )
+        # A publisher can be offline for hours. Avoid allocating an unbounded
+        # power of two or overflowing before the retry delay can be capped.
+        try:
+            delay = math.ldexp(self._recovery_backoff_base, self._recovery_attempts - 1)
+        except OverflowError:
+            delay = self._recovery_backoff_max
+        backoff_seconds = min(self._recovery_backoff_max, delay)
         self._next_recovery_time = time.time() + backoff_seconds
 
         if self._recovery_attempts <= self._max_recovery_attempts:
@@ -2105,7 +2137,7 @@ class VideoHandler:
             "frame_sequence": self._frame_sequence,
             "consecutive_failures": self._consecutive_failures,
             "cached_frames_available": len(self._frame_cache),
-            "connection_open": self.cap.isOpened() if self.cap else False,
+            "connection_open": self.is_available(),
             "is_recovering": self._is_recovering,
             "recovery_attempts": self._recovery_attempts,
             **self._video_file_status_fields(),
@@ -2184,15 +2216,15 @@ class VideoHandler:
         Returns:
             Latest frame or cached frame if connection issues
         """
+        if self._should_use_async_capture():
+            # The reader may have exited. Allow normal recovery even with no handle.
+            return self.get_frame()
         with self._source_initialization_lock:
             capture, source_epoch = self.cap, self._source_epoch
             if capture is None:
                 return self._get_cached_frame()
         try:
-            if self._should_use_async_capture() or (
-                Parameters.USE_GSTREAMER and Parameters.VIDEO_SOURCE_TYPE == "RTSP_STREAM"
-            ):
-                # Async UDP keeps its sole reader; RTSP already has a bounded queue.
+            if Parameters.USE_GSTREAMER and Parameters.VIDEO_SOURCE_TYPE == "RTSP_STREAM":
                 return self.get_frame()
             buffer_clear_attempts = max(1, min(int(Parameters.OPENCV_BUFFER_SIZE), 3))
             grab_failed = False
@@ -2419,6 +2451,8 @@ class VideoHandler:
             stop_event = self._async_capture_stop
             thread = self._async_capture_thread
             cap = self.cap
+            reader_owns_close = self._async_rtsp_owner
+            self._async_rtsp_owner = False
             stop_event.set()
             self._async_capture_generation += 1
             self._async_latest_frame = None
@@ -2429,7 +2463,9 @@ class VideoHandler:
             self.cap = None
 
         self._advance_source_epoch(clear_frames=True)
-        if cap is not None:
+        # FFmpeg must never be closed concurrently with read(). The bounded
+        # read timeout lets its owning thread release even on a silent stream.
+        if cap is not None and not reader_owns_close:
             self._release_capture_object(cap)
             logger.info("Video capture released")
         if thread and thread.is_alive():
@@ -2453,7 +2489,10 @@ class VideoHandler:
             # avoids multiplying that policy by a nested retry loop.
             if not self.initialize_source(max_retries=1, retry_delay=0.0):
                 return False
-            logger.info("Reconnection successful")
+            if self._should_use_async_capture():
+                logger.info("Video reader restarted, waiting for a fresh frame")
+            else:
+                logger.info("Reconnection successful")
             return True
     
     def test_video_feed(self) -> None:
@@ -2528,7 +2567,7 @@ class VideoHandler:
             "source_initializing": self._source_initializing,
             "recovery_attempts": self._recovery_attempts,
             "cached_frames_available": len(self._frame_cache),
-            "connection_open": self.cap.isOpened() if self.cap else False,
+            "connection_open": self.is_available(),
             "video_source_type": Parameters.VIDEO_SOURCE_TYPE,
             "use_gstreamer": Parameters.USE_GSTREAMER,
             "active_backend": self._resolve_active_backend(),
@@ -2547,7 +2586,8 @@ class VideoHandler:
 
     def is_available(self) -> bool:
         """Return True when an active capture source is open."""
-        return self.cap is not None and self.cap.isOpened()
+        with self._async_capture_lock:
+            return self.cap is not None and self.cap.isOpened()
     
     def force_recovery(self) -> bool:
         """

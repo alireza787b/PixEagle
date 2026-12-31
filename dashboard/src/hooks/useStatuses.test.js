@@ -1024,7 +1024,7 @@ test('normalizes disabled telemetry with cached payload as not fresh', () => {
 
 test('normalizes each telemetry guidance state to distinct dashboard copy', () => {
   const expectations = {
-    usable: 'Telemetry: Usable',
+    usable: 'MAVLink2REST: Online',
     degraded_latest_request_failed: 'Telemetry: Degraded',
     stale: 'Telemetry: Stale',
     unavailable: 'Telemetry: Unavailable',
@@ -1123,7 +1123,7 @@ test('useTelemetryHealth coalesces manual refresh while a request is in flight',
   expect(screen.getByText('Telemetry: Degraded')).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'refresh' }));
-  expect(await screen.findByText('Telemetry: Usable')).toBeInTheDocument();
+  expect(await screen.findByText('MAVLink2REST: Online')).toBeInTheDocument();
   expect(axios.get).toHaveBeenCalledTimes(2);
 });
 
@@ -1145,7 +1145,7 @@ test('useTelemetryHealth replaces stale raw health on request failure', async ()
 
   render(<Probe />);
 
-  expect(await screen.findByText('Telemetry: Usable')).toBeInTheDocument();
+  expect(await screen.findByText('MAVLink2REST: Online')).toBeInTheDocument();
   expect(screen.getByText('raw:usable')).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'refresh' }));

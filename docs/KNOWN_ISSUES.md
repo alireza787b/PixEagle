@@ -4,6 +4,21 @@ This file tracks verified, user-facing issues that are not fully solved yet.
 
 ## Open Items
 
+### Windows browser playback and simulator capture
+
+Auto showed a blank video in a headless Edge test. Remote Desktop disconnection also interrupted simulator capture.
+See [video recovery](XPLANE_REFERENCE.md#fix-a-picture).
+
+### QGroundControl monitor timing
+
+In one [parked ALIA session](XPLANE_PX4.md#qgroundcontrol-on-the-simulator-host),
+QGroundControl 5.1.5 logged a 10.959-second gap between attitude messages
+during a Settings interaction, followed by a burst. The corresponding
+PX4 boot timestamps were 29 ms apart. A second gap lasted 1.978 seconds.
+The cause is unresolved. A separate 67-second run with Settings closed
+had a maximum attitude gap of 198 ms. Longer tests with independent
+receive timestamps are still needed to check continuous updates.
+
 ### 1) OSD still too heavy on Jetson Nano in some real-time cases
 - **Status**: Open
 - **Observed**: Video becomes noticeably choppy when OSD is enabled, while OSD off is smooth.

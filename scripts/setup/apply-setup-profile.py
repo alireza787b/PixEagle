@@ -118,6 +118,27 @@ class AppliedFile:
     backup_path: Path | None = None
 
 
+def _profile_xplane_stream(args: argparse.Namespace) -> dict[tuple[str, ...], Any]:
+    from classes.xplane_stream import valid_playback_url
+
+    if not valid_playback_url(args.rtsp_url, loopback_only=os.name == "nt"):
+        raise ProfileError(
+            "Supply --rtsp-url with the plugin's local IPv4 link, "
+            "e.g. rtsp://127.0.0.1:8554/display-1 (WSL NAT may use its private gateway)."
+        )
+    return {
+        ("VideoSource", "VIDEO_SOURCE_TYPE"): "RTSP_OPENCV",
+        ("VideoSource", "RTSP_URL"): args.rtsp_url,
+        ("VideoSource", "RTSP_PROTOCOL"): "tcp",
+        ("VideoSource", "RTSP_LATEST_FRAME"): True,
+        ("VideoSource", "RTSP_RECOVERY_BACKOFF_MAX"): 2.0,
+        ("VideoSource", "USE_GSTREAMER"): False,
+        # Local WSL viewers can otherwise wait for WebRTC negotiation to time out.
+        ("Streaming", "DEFAULT_PROTOCOL"): "websocket",
+        ("FOLLOWER_CIRCUIT_BREAKER",): True,
+    }
+
+
 def _profile_local_dev(args: argparse.Namespace) -> dict[tuple[str, ...], Any]:
     return {
         ("Streaming", "API_EXPOSURE_MODE"): "local_only",
@@ -559,6 +580,12 @@ def _profile_deferred(profile_name: str, reason: str) -> Callable[[argparse.Name
 
 
 PROFILES: dict[str, Profile] = {
+    "xplane_stream": Profile(
+        name="xplane_stream",
+        status="experimental_lab",
+        description="Local X-Plane Stream camera with follower commands inhibited.",
+        applier=_profile_xplane_stream,
+    ),
     "local_dev": Profile(
         name="local_dev",
         status="supported",
@@ -1168,11 +1195,21 @@ def _build_plan(args: argparse.Namespace) -> tuple[CommentedMap, list[str]]:
     base_path = args.config if args.config.exists() else args.defaults
     config = _load_yaml(base_path)
     changes = profile.applier(args)
+    if args.profile == "xplane_stream":
+        from classes.xplane_stream import check_local_lab
+
+        try:
+            check_local_lab(config)
+        except ValueError as exc:
+            raise ProfileError(str(exc)) from exc
 
     summaries: list[str] = []
     for key_path, value in changes.items():
         old_value = _set_nested(config, key_path, value)
-        summaries.append(f"{_format_key(key_path)}: {old_value!r} -> {value!r}")
+        if key_path == ("VideoSource", "RTSP_URL"):
+            summaries.append("VideoSource.RTSP_URL: configured")
+        else:
+            summaries.append(f"{_format_key(key_path)}: {old_value!r} -> {value!r}")
     return config, summaries
 
 
@@ -1679,6 +1716,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         default=RUNTIME_CONFIG_PATH,
         help="Runtime config destination. Defaults to configs/config.yaml.",
     )
+    parser.add_argument("--rtsp-url", help="X-Plane Stream playback URL for xplane_stream.")
     parser.add_argument(
         "--gcs-host",
         help="Ground-station host/IP for the field_qgc_video profile.",

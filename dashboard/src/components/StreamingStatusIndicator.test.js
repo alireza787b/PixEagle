@@ -101,3 +101,31 @@ test('renders media-health fetch failure distinctly', () => {
 
   expect(screen.getByText('Unable to fetch media health')).toBeInTheDocument();
 });
+
+test('warns about a frozen or missing picture without expanding the chip and clears on recovery', () => {
+  const update = (healthIssues) => useStreamingMediaHealth.mockReturnValue({
+    streamingStatus: {
+      ...activeStatus,
+      consumerGuidance: 'operator_attention',
+      chipLabel: 'Media: Degraded',
+      healthIssues,
+    },
+    error: null,
+  });
+  update(['transport_connection_limit_reached:websocket_jpeg']);
+  const { rerender } = render(<StreamingStatusIndicator />);
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+  update(['published_frame_stale']);
+  rerender(<StreamingStatusIndicator />);
+  expect(screen.getByRole('alert')).toHaveTextContent('Video stalled');
+
+  update(['active_media_clients_without_published_frame']);
+  rerender(<StreamingStatusIndicator />);
+  expect(screen.getByRole('alert')).toHaveTextContent('No video frames');
+
+  useStreamingMediaHealth.mockReturnValue({ streamingStatus: activeStatus, error: null });
+  rerender(<StreamingStatusIndicator />);
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  expect(screen.getByText('WEBSOCKET_JPEG | Q:45')).toBeInTheDocument();
+});

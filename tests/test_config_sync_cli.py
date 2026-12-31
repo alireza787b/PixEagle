@@ -81,29 +81,17 @@ def _make_owner_only(path: Path) -> None:
     if os.name != "nt":
         path.chmod(0o600)
         return
-    script = r"""
-$ErrorActionPreference = 'Stop'
-$path = $env:PIXEAGLE_TEST_STAGED_DEFAULTS_PATH
-$sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
-$acl = [System.Security.AccessControl.FileSecurity]::new()
-$acl.SetOwner($sid)
-$acl.SetAccessRuleProtection($true, $false)
-$rule = [System.Security.AccessControl.FileSystemAccessRule]::new(
-    $sid,
-    [System.Security.AccessControl.FileSystemRights]::FullControl,
-    [System.Security.AccessControl.AccessControlType]::Allow
-)
-$acl.SetAccessRule($rule)
-Set-Acl -LiteralPath $path -AclObject $acl
-"""
-    powershell_env = os.environ.copy()
-    powershell_env["PIXEAGLE_TEST_STAGED_DEFAULTS_PATH"] = str(path)
+    # Reuse the production DACL helper. Set-Acl can request audit access,
+    # which requires elevated privileges even on a user's own test files.
     result = subprocess.run(
-        [_windows_powershell(), "-NoProfile", "-NonInteractive", "-Command", script],
+        [
+            _windows_powershell(), "-NoProfile", "-NonInteractive",
+            "-ExecutionPolicy", "Bypass", "-File",
+            str(REPO_ROOT / "scripts/windows/secure-file.ps1"), "-Path", str(path),
+        ],
         check=False,
         capture_output=True,
         text=True,
-        env=powershell_env,
     )
     assert result.returncode == 0, result.stderr or result.stdout
 
@@ -272,26 +260,12 @@ def test_windows_stage_rejects_additional_acl_principal(tmp_path):
     staged = tmp_path / "configs" / ".config_default_preupdate.yaml"
     _write_staged_defaults(staged, 1)
     _make_owner_only(staged)
-    script = r"""
-$ErrorActionPreference = 'Stop'
-$path = $env:PIXEAGLE_TEST_STAGED_DEFAULTS_PATH
-$everyone = [System.Security.Principal.SecurityIdentifier]::new('S-1-1-0')
-$acl = Get-Acl -LiteralPath $path
-$acl.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new(
-    $everyone,
-    [System.Security.AccessControl.FileSystemRights]::Read,
-    [System.Security.AccessControl.AccessControlType]::Allow
-))
-Set-Acl -LiteralPath $path -AclObject $acl
-"""
-    powershell_env = os.environ.copy()
-    powershell_env["PIXEAGLE_TEST_STAGED_DEFAULTS_PATH"] = str(staged)
+    # Grant Everyone read access to this disposable, synthetic file only.
     acl_result = subprocess.run(
-        [_windows_powershell(), "-NoProfile", "-NonInteractive", "-Command", script],
+        ["icacls.exe", str(staged), "/grant", "*S-1-1-0:R"],
         check=False,
         capture_output=True,
         text=True,
-        env=powershell_env,
     )
     assert acl_result.returncode == 0, acl_result.stderr or acl_result.stdout
 

@@ -37,6 +37,9 @@ path instead. It does not automatically cross from a failed configured
 GStreamer path to OpenCV during the same open attempt. The active OpenCV build
 must report `GStreamer: YES` before selecting the GStreamer path.
 
+For X-Plane use the [local camera profile](../../setup/setup-profiles.md#xplane_stream).
+Follow the [Windows camera guide](../../WINDOWS_SITL_XPLANE.md) or [Ubuntu lab](../../XPLANE_PX4.md#start-pixeagle) for launch settings.
+
 ## Protocol Selection
 
 | Protocol | Pros | Cons | Use When |

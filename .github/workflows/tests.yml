@@ -75,6 +75,43 @@ jobs:
           # Stop the build if there are Python syntax errors or undefined names
           flake8 src tests scripts --count --select=E9,F63,F7,F82 --show-source --statistics
 
+  linux-core-bootstrap:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      PIXEAGLE_NONINTERACTIVE: '1'
+      PIXEAGLE_INSTALL_PROFILE: core
+      PIXEAGLE_INSTALL_BOOTSTRAP_PACKAGES: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install Core from the exact revision under test
+        run: |
+          git branch bootstrap-test HEAD
+          export PIXEAGLE_HOME="$RUNNER_TEMP/PixEagle lab"
+          PIXEAGLE_BRANCH=bootstrap-test PIXEAGLE_REPO_URL="file://$GITHUB_WORKSPACE" bash install.sh
+          test "$(git -C "$PIXEAGLE_HOME" rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Start the local demo, stop, repair and update
+        run: |
+          cd "$RUNNER_TEMP/PixEagle lab"
+          export PIXEAGLE_QUICK_DEMO_SECRET_DIR="$RUNNER_TEMP/demo-login"
+          trap 'make stop' EXIT
+          make quick-browser-demo LAN_HOST=127.0.0.1 DEMO_CREDENTIAL_MODE=generated
+          make status
+          make stop
+          trap - EXIT
+          sha256sum configs/config.yaml dashboard/.env "$PIXEAGLE_QUICK_DEMO_SECRET_DIR/demo-browser-users.json" > "$RUNNER_TEMP/before"
+          make repair
+          make update
+          sha256sum --check "$RUNNER_TEMP/before"
+          .venv/bin/python -m pip check
+
   windows-core-preview:
     runs-on: windows-2022
     timeout-minutes: 45

@@ -1,6 +1,6 @@
 # Troubleshooting Guide
 
-> Common issues and solutions for PixEagle
+[Windows setup help](WINDOWS_MAINTENANCE.md) · [X-Plane and PX4](XPLANE_REFERENCE.md) · [Documentation index](README.md)
 
 ## Installation Issues
 
@@ -708,120 +708,9 @@ the [reverse-proxy runbook](setup/production-remote-reverse-proxy.md).
 
 ## Windows-Specific Issues
 
-Native Windows troubleshooting applies only to the opt-in Windows 11 x64 Core
-local-lab preview. Review [Native Windows x64 Core Preview](WINDOWS_SETUP.md)
-before using these commands. WSL 2 or maintained Debian-family Linux remains
-the recommended path.
-
-### Preview Opt-In Is Missing
-
-Set the preview acknowledgement in the terminal that will run setup and
-lifecycle commands:
-
-```cmd
-set PIXEAGLE_ENABLE_EXPERIMENTAL_WINDOWS=1
-```
-
-In PowerShell:
-
-```powershell
-$env:PIXEAGLE_ENABLE_EXPERIMENTAL_WINDOWS = "1"
-```
-
-### Python Not Found
-
-**Problem**: `'python' is not recognized as an internal or external command`
-
-**Solution**:
-1. Install CPython 3.11 or 3.12 x64 from
-   [python.org](https://www.python.org/downloads/windows/).
-2. Enable the Python launcher or add Python to `PATH`.
-3. Reopen the terminal and rerun `scripts\init.bat`.
-
-### Node.js Not Found
-
-**Problem**: `'node' is not recognized...`
-
-**Solution**:
-1. Install Node.js 24.x from [nodejs.org](https://nodejs.org/en/download).
-2. Reopen the terminal and rerun `scripts\init.bat`.
-
-### Port Already In Use (Windows)
-
-The preview never kills an unknown process. First inspect PixEagle's exact
-receipt-owned runtime:
-
-```cmd
-scripts\status.bat
-scripts\stop.bat
-```
-
-If setup still reports a conflict, identify the external owner without
-terminating it:
-
-```powershell
-Get-NetTCPConnection -State Listen |
-  Where-Object LocalPort -In 3040,5077,8088,50051 |
-  Select-Object LocalAddress,LocalPort,OwningProcess
-```
-
-Stop that application through its own lifecycle command or change the reviewed
-PixEagle config. Do not use a broad `taskkill` command to make setup pass.
-
-### Incomplete Virtual Environment
-
-**Problem**: setup reports an incomplete `.venv`.
-
-**Solution**: preserve it for diagnosis, then rename it explicitly and rerun
-setup. Do not replace an active environment in place:
-
-```cmd
-ren .venv .venv.failed
-scripts\init.bat
-```
-
-### Dashboard Dependency Or Build Failure
-
-Rerun the contract-aware setup:
-
-```cmd
-scripts\init.bat --force-dashboard
-```
-
-It uses the checked-in `dashboard\package-lock.json` with `npm ci` and verifies
-the complete dependency/build fingerprints. Do not delete or regenerate
-`package-lock.json`; doing so changes the reviewed dependency contract.
-
-### Runtime Fails Readiness
-
-```cmd
-scripts\status.bat
-.venv\Scripts\python.exe scripts\windows\runtime.py logs
-```
-
-Inspect the printed component logs. Correct the reported config, dependency, or
-port issue, then use:
-
-```cmd
-scripts\restart.bat
-```
-
-The preview binds dashboard and backend to loopback only and requires the
-browser-session account selected during setup (Enter defaults to
-`admin/admin`). Failure to reach it from another computer is expected, not a
-firewall defect.
-
-### Optional Sidecar Failure
-
-Acquire the manifest-pinned x64 binaries during setup:
-
-```cmd
-scripts\init.bat --with-sidecars
-```
-
-Successful acquisition does not prove process readiness, MAVLink routing, PX4
-discovery, SITL, X-Plane, Offboard, HIL, or field behavior. Native sidecar
-orchestration is outside the Core preview.
+Use the [Windows startup checklist](WINDOWS_MAINTENANCE.md#fix-a-startup-problem)
+for missing tools, occupied ports and failed builds.
+For [camera problems](XPLANE_REFERENCE.md#fix-a-picture), check the stream first.
 
 ## Getting Help
 

@@ -67,7 +67,7 @@ function Write-Banner {
     Write-Host "                          |___/         " -ForegroundColor Cyan
     Write-Host "========================================================================" -ForegroundColor Cyan
     Write-Host "          PixEagle Windows x64 Core Preview" -ForegroundColor White
-    Write-Host "          Local bundled-video lab runtime" -ForegroundColor Gray
+    Write-Host "          Local video lab runtime" -ForegroundColor Gray
     Write-Host "========================================================================" -ForegroundColor Cyan
     Write-Host ""
 }
@@ -123,7 +123,17 @@ function Set-OwnerOnlyFileAcl {
     }
 
     $acl = [System.Security.AccessControl.FileSecurity]::new()
-    $acl.SetOwner($currentSid)
+    # A user who owns a file may have WRITE_DAC but not WRITE_OWNER.
+    $file = [System.IO.FileInfo]::new($Path)
+    $ownerSection = [System.Security.AccessControl.AccessControlSections]::Owner
+    $previous = if ($PSVersionTable.PSEdition -eq "Core") {
+        [System.IO.FileSystemAclExtensions]::GetAccessControl($file, $ownerSection)
+    } else {
+        $file.GetAccessControl($ownerSection)
+    }
+    if ($previous.GetOwner([System.Security.Principal.SecurityIdentifier]) -ne $currentSid) {
+        $acl.SetOwner($currentSid)
+    }
     $acl.SetAccessRuleProtection($true, $false)
     $rule = [System.Security.AccessControl.FileSystemAccessRule]::new(
         $currentSid,
@@ -131,9 +141,16 @@ function Set-OwnerOnlyFileAcl {
         [System.Security.AccessControl.AccessControlType]::Allow
     )
     $acl.SetAccessRule($rule)
-    Set-Acl -LiteralPath $Path -AclObject $acl -ErrorAction Stop
-
-    $verifiedAcl = Get-Acl -LiteralPath $Path -ErrorAction Stop
+    # Verify owner and DACL only. Querying audit rules requires elevated
+    # SeSecurityPrivilege and offers no evidence of owner-only access.
+    $sections = [System.Security.AccessControl.AccessControlSections]'Owner, Access'
+    if ($PSVersionTable.PSEdition -eq "Core") {
+        [System.IO.FileSystemAclExtensions]::SetAccessControl($file, $acl)
+        $verifiedAcl = [System.IO.FileSystemAclExtensions]::GetAccessControl($file, $sections)
+    } else {
+        [System.IO.File]::SetAccessControl($Path, $acl)
+        $verifiedAcl = [System.IO.File]::GetAccessControl($Path, $sections)
+    }
     $verifiedOwnerSid = $verifiedAcl.GetOwner(
         [System.Security.Principal.SecurityIdentifier]
     )
@@ -142,9 +159,12 @@ function Set-OwnerOnlyFileAcl {
         $true,
         [System.Security.Principal.SecurityIdentifier]
     ))
-    if ($verifiedOwnerSid.Value -ne $currentSid.Value -or
+    if (-not $verifiedAcl.AreAccessRulesProtected -or
+        $verifiedOwnerSid.Value -ne $currentSid.Value -or
         $rules.Count -ne 1 -or
-        $rules[0].IdentityReference.Value -ne $currentSid.Value) {
+        $rules[0].IdentityReference.Value -ne $currentSid.Value -or
+        $rules[0].AccessControlType -ne [System.Security.AccessControl.AccessControlType]::Allow -or
+        $rules[0].FileSystemRights -ne [System.Security.AccessControl.FileSystemRights]::FullControl) {
         throw "Could not verify an owner-only ACL"
     }
 }
@@ -165,20 +185,21 @@ function Test-PathEntry {
     try {
         Get-Item -LiteralPath $Path -Force -ErrorAction Stop | Out-Null
         return $true
-    } catch {
+    } catch [System.Management.Automation.ItemNotFoundException] {
         return $false
     }
 }
 
 function Get-SupportedPythonInvocation {
+    # Windows PowerShell 5.1 strips double quotes inside native -c arguments.
     $probe = @'
 import platform
 import struct
 import sys
 supported_version = sys.version_info[:2] in {(3, 11), (3, 12)}
 supported_arch = (
-    platform.machine().strip().lower() in {"amd64", "x86_64"}
-    and struct.calcsize("P") * 8 == 64
+    platform.machine().strip().lower() in {'amd64', 'x86_64'}
+    and struct.calcsize('P') * 8 == 64
 )
 raise SystemExit(0 if supported_version and supported_arch else 1)
 '@
@@ -189,11 +210,19 @@ raise SystemExit(0 if supported_version and supported_arch else 1)
     )
 
     foreach ($candidate in $candidates) {
-        $resolved = Get-Command $candidate.Command -CommandType Application -ErrorAction SilentlyContinue
+        # Match init.bat's PATH precedence even with WindowsApps aliases.
+        $resolved = Get-Command $candidate.Command -CommandType Application -ErrorAction SilentlyContinue |
+            Select-Object -First 1
         if (-not $resolved) { continue }
 
         $probeArgs = @($candidate.Prefix) + @("-c", $probe)
-        & $resolved.Source @probeArgs *> $null
+        # A missing launcher version writes to stderr. With Stop, redirected
+        # native stderr can throw on Windows PowerShell before LASTEXITCODE.
+        try {
+            & $resolved.Source @probeArgs *> $null
+        } catch {
+            continue
+        }
         if ($LASTEXITCODE -ne 0) { continue }
 
         $versionArgs = @($candidate.Prefix) + @("--version")
@@ -245,7 +274,7 @@ import yaml
 
 value = yaml.safe_load(pathlib.Path(sys.argv[1]).read_bytes())
 if not isinstance(value, dict) or not value:
-    raise SystemExit("staged defaults must contain a non-empty YAML mapping")
+    raise SystemExit('staged defaults must contain a non-empty YAML mapping')
 '@
     $validationArgs = $pythonPrefix + @("-c", $validationScript, $Path)
     & $python @validationArgs
@@ -327,9 +356,10 @@ function Test-Prerequisites {
     # Node.js is part of the Core dashboard contract.
     try {
         $nodeVersion = node --version 2>$null
-        if ($nodeVersion) {
+        if ($nodeVersion -match '^v24\.' -and (Get-Command npm.cmd -CommandType Application -ErrorAction SilentlyContinue)) {
             Write-Success "node $nodeVersion"
         } else {
+            Write-Warning "Expected Node.js 24.x with npm.cmd on PATH (found node $nodeVersion)"
             $missing += "node"
         }
     } catch {
@@ -347,10 +377,10 @@ function Test-Prerequisites {
             Write-Host "   Git: https://git-scm.com/download/win" -ForegroundColor Cyan
         }
         if ($missing -contains "python") {
-            Write-Host "   Python: https://www.python.org/downloads/" -ForegroundColor Cyan
+            Write-Host "   CPython 3.11 or 3.12 x64: https://www.python.org/downloads/windows/" -ForegroundColor Cyan
         }
         if ($missing -contains "node") {
-            Write-Host "   Node.js 24: https://nodejs.org/en/download" -ForegroundColor Cyan
+            Write-Host "   Node.js 24.x with npm 10 or 11: https://nodejs.org/en/download" -ForegroundColor Cyan
         }
         Write-Host ""
         Write-Host "   After installation, restart PowerShell and run this script again."
@@ -360,6 +390,8 @@ function Test-Prerequisites {
 }
 
 function Stop-OwnedRuntimeForUpdate {
+    $statePath = Join-Path $InstallDir ".pixeagle_runtime\windows\runtime.json"
+    if (-not (Test-PathEntry -Path $statePath)) { return }
     $python = Get-PixEagleVenvPython
     $controller = Join-Path $InstallDir "scripts\windows\runtime.py"
     if (-not (Test-Path -LiteralPath $python -PathType Leaf) -or
@@ -492,6 +524,7 @@ function Install-OrUpdate {
                     Write-Info "Preserving the current config defaults before update..."
                     if (-not (Stage-PreUpdateDefaults)) {
                         Write-Error "Update stopped before changing the source checkout"
+                        Write-Info "If setup was interrupted, run .\scripts\init.bat in this checkout first."
                         throw "Could not preserve pre-update defaults"
                     }
 
@@ -641,7 +674,7 @@ function Show-Success {
     Write-Host ""
     Write-Host "   Next Steps:" -ForegroundColor White
     Write-Host "   1. " -NoNewline
-    Write-Host "cd $InstallDir" -ForegroundColor Cyan
+    Write-Host "Set-Location -LiteralPath '$($InstallDir.Replace("'", "''"))'" -ForegroundColor Cyan
     Write-Host "   2. " -NoNewline
     Write-Host "scripts\run.bat" -ForegroundColor Cyan -NoNewline
     Write-Host " to start the local Core lab"

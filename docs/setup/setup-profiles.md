@@ -227,33 +227,18 @@ deployment.
 
 ## Native Windows Preview Boundary
 
-The opt-in native Windows candidate is not a LAN, QGC, production, camera, or
-flight setup profile. It runs only the checked-in Core local-lab contract:
-Windows 11 x64, CPython 3.11/3.12, Node 24, bundled video, CSRT/KCF, and
-authenticated loopback dashboard/backend access. Its setup internally applies
-the loopback form of `demo_lan_browser`; Enter keeps `admin/admin`.
-
-```cmd
-set PIXEAGLE_ENABLE_EXPERIMENTAL_WINDOWS=1
-scripts\init.bat
-scripts\run.bat
-```
-
-Optional manifest-pinned MAVSDK Server and MAVLink2REST sidecars can be
-acquired during setup. The preview does not start them; acquisition proves
-neither MAVLink routing nor PX4 or simulator behavior. Native HTTP JPEG,
-WebSocket JPEG, and WebRTC passed the bounded native CI; clean-host operator
-evidence is still required.
-
-The LAN/public forms of `demo_lan_browser`, plus `field_qgc_video`,
-`qgc_direct_media`, and `production_remote`, are outside the native preview.
-AI/model management,
-NCNN/dlib, custom GStreamer, services/auto-start, ARM64, camera hardware,
-public exposure, PX4/SITL/X-Plane/Offboard/HIL, and field operation are also
-unsupported or unvalidated. Use the
-[Native Windows Preview](../WINDOWS_SETUP.md) for the complete boundary.
+The [Windows preview](../WINDOWS_SETUP.md) uses the loopback form of
+`demo_lan_browser`. Its optional simulator video input accepts only local
+playback. Keep control services stopped.
 
 ## Supported Automated Profiles
+
+### `xplane_stream`
+
+[Connect a simulator window](../WINDOWS_SITL_XPLANE.md) to a stopped,
+authenticated local browser lab. This selects OpenCV RTSP, requests TCP and
+blocks follower commands. It preserves the login and existing telemetry setup.
+Use a dedicated lab checkout. Camera-only mode disables aircraft telemetry. For simulated vehicle data, use the [PX4 lab](../XPLANE_PX4.md).
 
 ### `beginner_lab`
 

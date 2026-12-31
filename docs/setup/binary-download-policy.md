@@ -57,6 +57,10 @@ can enter a fresh or repaired installation silently.
 
 The reviewed pair is `mavsdk-grpc==4.0.5` with MAVSDK Server `v4.2.0`;
 MAVLink2REST is pinned to `1.1.1`. The Python import is `mavsdk_grpc`.
+The generated stubs require `grpcio>=1.75.0`. The client metadata accepts
+older versions that pass `pip check` but fail on import. Run `make repair`
+on Linux or rerun Windows Core setup to reconcile an older environment.
+
 Upstream reassigned the `mavsdk` distribution to a different native API;
 installing its latest version is not a compatible upgrade of the gRPC client.
 Managed setup first verifies the maintained client, then removes a retired

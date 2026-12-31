@@ -461,14 +461,12 @@ def _npm_command(npm: str, *arguments: str) -> list[str]:
     command_processor = os.environ.get("COMSPEC") or shutil.which("cmd.exe")
     if not command_processor:
         raise SetupError("Windows command processor is unavailable for npm")
-    npm_command_line = subprocess.list2cmdline([npm, *arguments])
-    return [
-        command_processor,
-        "/d",
-        "/s",
-        "/c",
-        npm_command_line,
-    ]
+    # Keep argv separate so subprocess quotes the path exactly once. Starting
+    # with CALL keeps cmd /s from stripping the quotes around Program Files.
+    # CALL reparses shell metacharacters, so refuse unsafe path expansions.
+    if any(char in npm for char in '%!&|<>^"\r\n'):
+        raise SetupError("npm path contains unsupported command characters")
+    return [command_processor, "/d", "/s", "/c", "call", npm, *arguments]
 
 
 def _ensure_node_toolchain() -> tuple[str, str]:
@@ -764,9 +762,23 @@ def _ensure_dashboard_environment() -> None:
     print(f"   [OK] Dashboard environment {completed.stdout.strip()}")
 
 
-def _runtime_active() -> bool:
-    if not VENV_PYTHON.is_file() or not RUNTIME_CONTROLLER.is_file():
+def _runtime_receipt_exists() -> bool:
+    state_file = PROJECT_ROOT / ".pixeagle_runtime" / "windows" / "runtime.json"
+    try:
+        state_file.lstat()
+    except FileNotFoundError:
         return False
+    return True
+
+
+def _runtime_active() -> bool:
+    # An interrupted pip install may leave the interpreter without psutil or
+    # PyYAML. Never import runtime dependencies just to prove a missing receipt.
+    # Setup checks again after acquiring the shared lifecycle lock.
+    if not _runtime_receipt_exists():
+        return False
+    if not VENV_PYTHON.is_file() or not RUNTIME_CONTROLLER.is_file():
+        raise SetupError("a Windows runtime receipt exists but cannot be validated")
     completed = _run(
         [VENV_PYTHON, RUNTIME_CONTROLLER, "status", "--quiet"],
         capture=True,
@@ -784,8 +796,7 @@ def _runtime_active() -> bool:
 
 
 def _assert_no_runtime_receipt() -> None:
-    state_file = PROJECT_ROOT / ".pixeagle_runtime" / "windows" / "runtime.json"
-    if os.path.lexists(state_file):
+    if _runtime_receipt_exists():
         raise SetupError(
             "a Windows runtime became active before setup acquired the lifecycle "
             "lock; no dependencies or config were changed"
@@ -851,8 +862,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         _require_supported_host()
         os.chdir(PROJECT_ROOT)
         print("PixEagle Windows x64 Core preview setup")
-        print("Scope: bundled-video local lab; AI, services, and flight are excluded")
+        print("Scope: local video lab; AI, services, and flight are excluded")
         _validate_python_policy()
+        node, npm = _ensure_node_toolchain()
         if _runtime_active():
             if args.stop_runtime:
                 print("   [*] Stopping the exact receipt-owned runtime")
@@ -867,7 +879,6 @@ def main(argv: Sequence[str] | None = None) -> int:
             _ensure_venv()
             _ensure_python_dependencies(args.force_python)
             _ensure_dashboard_environment()
-            node, npm = _ensure_node_toolchain()
             if not DASHBOARD_CONTRACT.is_file():
                 raise SetupError("shared dashboard contract helper is missing")
             _ensure_dashboard_dependencies(node, npm, args.force_dashboard)

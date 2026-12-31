@@ -181,7 +181,14 @@ sections:
       RTSP_PROTOCOL:
         type: string
         default: tcp
-        description: 'RTSP_LATENCY: Buffer time in milliseconds'
+        description: RTSP transport protocol for supported sources (tcp or udp).
+        reload_tier: system_restart
+        reboot_required: true
+      RTSP_LATEST_FRAME:
+        type: boolean
+        default: false
+        description: Continuously decode live RTSP_OPENCV input and keep only the newest frame. Enable for X-Plane Stream.
+          Leave off for replay.
         reload_tier: system_restart
         reboot_required: true
       RTSP_LATENCY:

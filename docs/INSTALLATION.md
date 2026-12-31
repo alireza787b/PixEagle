@@ -1,115 +1,51 @@
 # Installation Guide
 
-> Detailed installation instructions for PixEagle
-
 ## Quick Installation
+
+Start with the [first run and everyday commands](../README.md#quick-start).
+The rest of this page covers advanced Linux options. For PowerShell, use
+[Windows Core](WINDOWS_SETUP.md).
+
+### Ubuntu on Windows
+
+1. In Windows PowerShell, run `wsl -l -v`. If Ubuntu is listed with version **2**, open it from Start.
+2. For a new [WSL installation](https://learn.microsoft.com/windows/wsl/install), run
+   `wsl --install -d Ubuntu-22.04` in administrator PowerShell. Restart if prompted.
+   Open Ubuntu and create your Linux login. The parked ALIA lab used Ubuntu 22.04.
+3. In **Ubuntu**, run `cd ~` to work in the Linux filesystem.
+   [Compare the two terminals](assets/training/windows-ubuntu-terminals.png).
+
+**For the ALIA lab**, [continue with the PX4 tools](XPLANE_PX4.md#install-the-telemetry-tools).
+For the sample video, follow [Linux setup](../README.md#linux) and open the dashboard in your Windows browser.
 
 ### Beginner Lab/Development One-Liner
 
-**Linux:**
-```bash
-curl -fsSL https://raw.githubusercontent.com/alireza787b/PixEagle/main/install.sh | bash
-```
+The [guided installer](../README.md#linux) prints its source revision and uses
+the terminal for choices and `sudo`. If `curl` is missing on Ubuntu, run
+`sudo apt update && sudo apt install curl` first. The installer offers to add
+Git and Python. Pick Core for classic tracking or Full AI for PyTorch and
+Ultralytics. Only the optional final browser step starts the lab.
 
-This deliberately follows the mutable `main` branch. The installer prints the
-resolved source commit, but this lane is only for a quick lab/development
-checkout. Do not use it as production, Raspberry Pi acceptance, or release
-provenance.
+Already cloned the intended revision? Run `make init` at its root.
+For a manual local demo use the [start command](../README.md#linux). Skip the
+demo on an enrolled MDS companion and choose the
+[camera profile](setup/setup-profiles.md#camera-only-operation) instead.
 
-In an interactive terminal, select **Core** for the complete product runtime
-without local AI packages or **Full AI** for Core plus PyTorch, Ultralytics,
-and the NCNN/pnnx model-export tooling used by CPU/edge targets.
-Although the installer program arrives through a pipe, it detects the active
-SSH or local terminal once and explicitly uses that terminal for every guided
-choice. When host packages are missing, `sudo` authenticates once from that
-terminal and each package command consumes the validated ticket without another
-input path. PixEagle does not capture, log, or store the password. The installer
-also offers to install missing bootstrap `git` or `python3` packages before it
-clones the repository; Enter accepts that repair. An unattended bootstrap must
-provide those tools in advance or explicitly set
-`PIXEAGLE_INSTALL_BOOTSTRAP_PACKAGES=1` with root or pre-authorized sudo.
-The installer
-prints `Interactive terminal detected` before cloning and then waits at each
-prompt. Required setup does not start PixEagle; the final, separate browser-lab
-choice starts the bundled-video runtime only when accepted.
+The optional `pixeagle` shortcut changes directory. Use `make stop` before
+switching to a [managed service](#service-management). Enabling a service
+affects the next boot. Starting it runs it now.
 
-Every prompt displays its Enter default. Pressing Enter throughout chooses
-Core, installs the current-user `pixeagle` directory shortcut and standalone
-service controls, and leaves dlib, OpenCV/GStreamer compilation, boot
-auto-start, and SSH login hints disabled.
+### Unattended Linux setup
 
-For standalone video and local tracking with aircraft access disabled, follow
-[camera-only setup](setup/setup-profiles.md#camera-only-operation). For an
-enrolled MDS companion, use the [managed camera setup](setup/setup-profiles.md#use-pixeagle-as-a-camera-on-an-mds-companion).
-
-For a configured live camera/PX4 runtime:
-
-```bash
-cd ~/PixEagle
-make run
-```
-
-For an authenticated bounded local verification with no drone:
-
-```bash
-cd ~/PixEagle
-make quick-browser-demo LAN_HOST=127.0.0.1
-```
-
-Press Enter to keep `admin/admin`, then open `http://127.0.0.1:3040` and sign
-in. This uses the included looping video and classic tracking. It does not
-start MAVSDK Server or MAVLink2REST and cannot publish PX4 commands. Raw
-`make demo` remains an account-free same-host developer compatibility path,
-not the guided beginner path.
-
-The installer asks before installing missing host packages and selecting Core
-or Full AI dependencies. After required setup is ready, separate yes/no prompts
-offer dlib, GStreamer-enabled OpenCV, the Bash `pixeagle` directory shortcut,
-standalone service controls, boot auto-start, and SSH login hints. Every prompt
-shows its Enter default. Resource-heavy builds, auto-start, and login hints are
-never selected silently, and the summary lists the commands for adding them
-later.
-
-On an enrolled MDS companion, deferring camera-only setup skips the browser
-lab. Run `make init` in the installed checkout to review the choice.
-
-For a beginner, the interactive one-liner is the complete installation and
-first lab run. Its final address choice starts the bundled-video demo: Enter
-uses the listed default interface, while `l` keeps it on loopback. Both choices
-ask for the dashboard login and keep `admin/admin` when Enter is pressed. This
-does not enable PX4 command dispatch or boot auto-start. The final summary labels
-the running demo as manual mode; do not start the managed service concurrently.
-Unattended installation
-leaves the runtime stopped unless browser-lab startup is explicitly requested.
-Full AI, a trusted model, GStreamer/OpenCV replacement, dlib, QGC networking,
-and boot auto-start remain separate choices; they are not hidden Core
-prerequisites.
-
-If the optional Bash helper is installed, `pixeagle` is a directory helper, not
-a lifecycle command. Use `pixeagle help`, then choose `make demo`/`make run` for
-manual operation or `pixeagle-service start` for an installed standalone
-service. `pixeagle-service enable` affects the next boot and intentionally does
-not start the runtime in the current shell. A disabled unit can still be
-started on demand. Use `make stop` before switching from a manual browser lab
-to the managed service.
-
-When no controlling terminal is available, prompts cannot be answered safely.
-The installer uses Core, installs required/default components, skips optional
-host mutations, and reports the override syntax. An unattended Full AI example
-is:
+Without a terminal, setup leaves the runtime stopped. Provide Git and Python
+or set `PIXEAGLE_INSTALL_BOOTSTRAP_PACKAGES=1` with root or pre-authorized sudo.
+Optional builds use `PIXEAGLE_OPTIONAL_COMPONENTS` with a comma-separated
+selection of `dlib`, `gstreamer` and `shell-shortcut`. For example, to install Full AI:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/alireza787b/PixEagle/main/install.sh \
   | PIXEAGLE_NONINTERACTIVE=1 PIXEAGLE_INSTALL_PROFILE=full bash
 ```
-
-Optional unattended values are a comma-separated subset of `dlib`,
-`gstreamer`, and `shell-shortcut` in `PIXEAGLE_OPTIONAL_COMPONENTS`. Standalone
-service installation remains an explicit guided administrator action;
-unattended setup never enables a service lifecycle implicitly. Missing host
-packages can be installed unattended only when setup runs as root or
-non-interactive sudo is already authorized; otherwise setup exits before the
-package operation and asks for an interactive rerun.
 
 ### Optional advanced video runtime
 
@@ -196,10 +132,7 @@ one-liner. Use the exact-commit bootstrap above for a production/RPi handoff.
 - **Native Windows 11 x64** - experimental Core local preview only; it is not
   a maintained deployment platform
 
-Use WSL 2 or Debian-family Linux for the maintained path. An opt-in Windows 11
-x64 Core local-lab preview is under acceptance for CPython 3.11/3.12 and Node
-24; it does not provide Linux feature or deployment parity. See
-[Native Windows x64 Core Preview](WINDOWS_SETUP.md).
+See [Windows setup](WINDOWS_SETUP.md) for native preview prerequisites and limits.
 
 ### Choose a host for PX4 simulation
 
@@ -211,9 +144,11 @@ build. Use Gazebo when you need its visual world or sensor simulation.
 | Operator host | First simulation setup |
 | --- | --- |
 | Debian-family Linux desktop | Install PixEagle and run the simulator on the same host. |
-| Windows | Run PixEagle and the simulator in the same Ubuntu WSL 2 distribution. Open the dashboard from the Windows browser. |
+| Windows | Run PixEagle and PX4 in one Ubuntu WSL 2 distribution. Keep X-Plane and the browser on Windows. |
 | macOS | Run PixEagle and the simulator in the same Ubuntu VM or remote Linux host. Open that Linux dashboard from the Mac browser. Check the simulator build for the guest architecture. |
 | Linux companion | Use the Linux companion setup for the required services. Use a separate simulation environment for the desktop lab. [Companion and camera profiles](setup/setup-profiles.md#camera-only-operation) |
+
+For the ALIA camera, see the [Windows camera guide](WINDOWS_SITL_XPLANE.md) and [host options](XPLANE_REFERENCE.md#verified-versions-and-other-platforms).
 
 Co-locating the runtime and simulator lets each use the documented Linux
 MAVLink settings. A separate VM or container needs an explicit UDP path from
@@ -870,48 +805,9 @@ bash scripts/stop.sh         # Stop the manual runtime
 
 ## Native Windows
 
-Native Windows remains an opt-in preview. Use WSL 2 or a maintained
-Debian-family Linux host for normal installation. The candidate scope is
-Windows 11 x64, CPython 3.11/3.12, Node 24, Core, bundled video, classic
-CSRT/KCF tracking, and an authenticated loopback-only dashboard/backend.
-Native CI runs the PowerShell installer in an existing checkout and decodes
-HTTP JPEG, WebSocket JPEG, and WebRTC through Python clients. A clean Windows
-11 run of the public one-liner, interactive setup and browser walkthrough
-remains an acceptance step.
-
-For a fresh PowerShell install:
-
-```powershell
-$env:PIXEAGLE_ENABLE_EXPERIMENTAL_WINDOWS = "1"
-irm https://raw.githubusercontent.com/alireza787b/PixEagle/main/install.ps1 | iex
-```
-
-From `cmd.exe` in a checkout:
-
-```cmd
-set PIXEAGLE_ENABLE_EXPERIMENTAL_WINDOWS=1
-scripts\init.bat
-scripts\run.bat
-scripts\status.bat
-scripts\stop.bat
-```
-
-Use `scripts\restart.bat` for an exact owned stop/start. Optional pinned
-MAVSDK Server and MAVLink2REST sidecars can be acquired during setup:
-
-```cmd
-scripts\init.bat --with-sidecars
-```
-
-That establishes acquisition provenance only. The Windows Core preview does
-not start those sidecars and does not prove PX4 discovery, MAVLink routing,
-SITL, X-Plane, Offboard, HIL, or vehicle behavior.
-
-AI/model management, NCNN/dlib, custom GStreamer, Windows services/auto-start,
-ARM64, camera hardware, public exposure, and every flight/simulation workflow
-are unsupported or unvalidated in this preview. See
-[Native Windows x64 Core Preview](WINDOWS_SETUP.md) for prerequisites,
-lifecycle behavior, exact limitations, and acceptance gates.
+For prerequisites, install, update and repair in PowerShell, use the
+[Windows 11 Core preview](WINDOWS_SETUP.md). For PX4 follow
+[the Ubuntu simulator lab](XPLANE_PX4.md).
 
 ## Downloading Binaries
 

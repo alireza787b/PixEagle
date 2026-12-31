@@ -9,15 +9,76 @@ software for PX4 drones and UAV companion computers.**
 [![Linux](https://img.shields.io/badge/Linux-x86__64%20%7C%20ARM64-3DA639.svg)](docs/INSTALLATION.md)
 [![Windows](https://img.shields.io/badge/Windows%2011-Core%20preview-6B7280.svg)](docs/WINDOWS_SETUP.md)
 
-PixEagle connects camera input to target state, follower command intent,
-operator telemetry, and guarded PX4 integration. Its modular Python and React
-stack combines OpenCV, YOLO, MAVSDK, MAVLink, FastAPI, and browser video
-streaming for education, research, companion-computer prototyping, and custom
-UAV vision projects.
+## Quick Start
 
-**[Watch](#watch-pixeagle)** | **[Quick start](#quick-start)** |
-**[Explore capabilities](#what-pixeagle-provides)** |
-**[Read the docs](docs/README.md)** | **[Collaborate](#collaborate)**
+Try the included video first. You can draw a box around a moving object and watch PixEagle track it. No aircraft is needed.
+
+| I want to… | Start here |
+| --- | --- |
+| Try tracking on Windows 11 | [Windows sample video](docs/WINDOWS_SETUP.md) |
+| Try tracking on Linux | [Linux sample video](#linux) |
+| See the ALIA camera in PixEagle | [X-Plane 12 on Windows](docs/WINDOWS_SITL_XPLANE.md) |
+| Add simulated aircraft data to the camera | [PX4 and QGroundControl on Windows with Ubuntu](docs/XPLANE_PX4.md) |
+
+[Watch a demo](#watch-pixeagle) · [Documentation](docs/README.md) · [Other PX4 simulations](docs/drone-interface/04-infrastructure/sitl-setup.md)
+
+### Linux
+
+Use a Debian-family Linux terminal (x86_64 or ARM64). On Windows, open
+[Ubuntu in WSL 2](docs/INSTALLATION.md#ubuntu-on-windows) and run the same steps there.
+
+1. **Install once.** This downloads the current `main` branch for a local lab.
+
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/alireza787b/PixEagle/main/install.sh | bash
+   ```
+
+2. Choose **Core**. Allow required packages. Skip optional builds, services and
+   startup extras. Accept the browser demo, type `l` (lowercase L) for this
+   computer only and choose a private login.
+3. Open the printed address, usually [127.0.0.1:3040](http://127.0.0.1:3040).
+   Sign in and check **Following: OFF** and **Command: Blocked**. If the clip is blank,
+   select **Protocol → WebSocket**. Click **Select Target** if shown and drag a box around
+   a moving object. Look for **Tracking: Active**. Click **Abort All** to stop tracking.
+
+<details>
+<summary>Show the installer choices for Core and local access</summary>
+
+![Ubuntu setup excerpts with Core and lowercase L for local access highlighted](docs/assets/training/bootstrap.png)
+
+</details>
+
+<details>
+<summary>Show the first dashboard and where to select WebSocket and CSRT</summary>
+
+![Bundled clip with arrows to Protocol, Following off, Command blocked and the CSRT tracker](docs/assets/training/first-dashboard.png)
+
+The clip already contains a tracking box. Check **Tracking** above the player
+to see whether your own selection is active.
+
+</details>
+
+**Next time**, open a terminal and run `cd ~/PixEagle`. Pick one action.
+
+| Action | Command |
+| --- | --- |
+| Start the local lab | `make quick-browser-demo LAN_HOST=127.0.0.1` |
+| Check or stop it | `make status` or `make stop` |
+| Repair the current version | `make repair` |
+| Update a clean branch and repair dependencies | `make update` |
+
+Stop before maintenance. Start again afterward. Updates preserve your account
+and configured video source. See the [Installation Guide](docs/INSTALLATION.md)
+for services, Raspberry Pi, Full AI and production guidance.
+
+### Windows 11
+
+Linux is the maintained deployment platform. On Windows, use the
+[Experimental Core local preview](docs/WINDOWS_SETUP.md#install-the-preview) for video.
+For [PX4 simulation](docs/XPLANE_PX4.md), run PixEagle in Ubuntu instead.
+Keep only one dashboard running at a time.
+
+For a standalone camera or MDS companion, see [camera-only setup](docs/setup/setup-profiles.md#camera-only-operation).
 
 ## Watch PixEagle
 
@@ -40,79 +101,6 @@ below shows the custom interface during a **Gazebo SITL** tailsitter flight.
 Explore the [simulator workflow](docs/followers/05-development/ubuntu-training-platform.md)
 and [gimbal-vector guidance](docs/followers/02-reference/gm-velocity-vector.md).
 The preview shows simulated flight, not a released hardware integration.
-
-## Quick Start
-
-### Linux
-
-**Maintained guided-bootstrap architectures:** Debian-family Linux on x86_64
-or ARM64. The one-line path follows the current `main` branch and is intended
-for evaluation, education, and development.
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/alireza787b/PixEagle/main/install.sh | bash
-```
-
-For the shortest first run:
-
-1. Press Enter for the recommended Core profile and displayed optional defaults.
-2. At dashboard access, enter `l` for this computer only, or press Enter for
-   the displayed network address.
-3. Press Enter at the login prompts to use `admin/admin`.
-4. Open the URL printed by setup, sign in, and select a target. Fresh installs
-   use the bundled video; updates preserve the configured source.
-
-Re-running the installer updates and repairs in place. It preserves an existing
-dashboard account and service/boot policy instead of repeating those setup
-prompts or silently changing them.
-
-The included-video lab calculates follower command intents but cannot publish
-PX4 commands. Network access is for temporary trusted lab networks; choose
-`l` on an untrusted host. `admin/admin` is a beginner lab default, not a
-deployment credential. Use the
-[Production Remote Runbook](docs/setup/production-remote-reverse-proxy.md)
-before public or operational exposure.
-
-For a camera or robot without an aircraft, use
-[camera-only setup](docs/setup/setup-profiles.md#camera-only-operation).
-You can add [MDS pairing](docs/integration/pix-mds-camera/README.md) later.
-
-Need Full AI, CUDA/Jetson, Raspberry Pi, GStreamer, services, repair, or secure
-remote access? Continue with the
-[Installation Guide](docs/INSTALLATION.md) and
-[Setup Profiles](docs/setup/setup-profiles.md).
-
-### Windows 11
-
-**Experimental Core local preview:** bundled video, classic tracking,
-and an authenticated loopback dashboard. The launcher leaves the optional
-PX4 sidecars stopped. Use the preview on an isolated video-only bench. Linux
-is the maintained deployment platform.
-
-Install Git for Windows, CPython 3.11 or 3.12 x64, and Node.js 24 first. See the
-[Windows Preview Guide](docs/WINDOWS_SETUP.md#prerequisites) for exact
-requirements, then open PowerShell:
-
-```powershell
-$env:PIXEAGLE_ENABLE_EXPERIMENTAL_WINDOWS = "1"
-irm https://raw.githubusercontent.com/alireza787b/PixEagle/main/install.ps1 | iex
-cd "$HOME\PixEagle"
-.\scripts\run.bat
-```
-
-Press Enter during first setup to keep `admin/admin`, then open
-`http://127.0.0.1:3040`. Stop the preview with:
-
-```powershell
-.\scripts\stop.bat
-```
-
-Status, restart, media verification, repair behavior, and current limitations
-are documented in the [Windows Preview Guide](docs/WINDOWS_SETUP.md).
-
-For PX4 simulation on Windows or macOS, use the Linux PixEagle runtime in an
-Ubuntu WSL 2 distribution, Linux VM, or remote Linux host. Keep PixEagle and
-the simulator together for the first run. [Simulation host setup](docs/INSTALLATION.md#choose-a-host-for-px4-simulation)
 
 ## What PixEagle Provides
 

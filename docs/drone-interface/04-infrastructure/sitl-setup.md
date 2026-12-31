@@ -1,13 +1,33 @@
 # PX4 SITL Validation Setup
 
-PixEagle SITL validation is evidence-driven. A run is only accepted when the
-scenario plan, exact commands, versions, config snapshots, route map, PixEagle
-status, MAVLink health, and PX4 log artifacts are saved under one artifact
-directory.
+## Start here
 
-This guide covers the PixEagle validation ladder from headless PX4-in-loop
-through opt-in full visual simulation. It does not claim HIL or real-aircraft
-success.
+For [parked ALIA video and telemetry](../../XPLANE_PX4.md), use the separate lab guide. The checks below cover formal validation.
+
+Software-in-the-loop (SITL) runs PX4 on your computer. Use a dedicated
+[Linux or Ubuntu WSL 2 lab](../../../README.md#linux). Disconnect aircraft
+and radio links. Keep the vehicle disarmed and Following off.
+
+In the Linux terminal, check the plan first.
+
+```bash
+cd ~/PixEagle
+make sitl-dry-run
+make sitl-sih-dry-run
+```
+
+Both should finish without errors. A dry run checks the plan and starts
+nothing. Choose **one** next step.
+
+- **No graphics** — [PX4 SIH](#opt-in-px4-sih-profile) simulates the vehicle
+  inside PX4. Prepare the [routing and services](#headless-px4-sitl-stack)
+  before running the container check. Use only one PX4 instance.
+- **3D world** — check `make sitl-gazebo-dry-run`, then follow the
+  [Gazebo guide](#opt-in-px4-gazebo-visual-profile).
+
+For validation save the plan, commands, versions, configuration, route map,
+PixEagle status, MAVLink health and PX4 logs together. A working video or
+a running container alone cannot establish a passing scenario.
 
 ## Validation Ladder
 
@@ -221,7 +241,7 @@ are intentionally absent from this lifecycle surface.
 Starting the container is therefore not an integrated simulator-stack start.
 It does not make telemetry, OSD, Following, or Offboard ready by itself.
 
-This is the normal developer check for the SIH profile. It validates the same
+The SIH dry run validates the same
 Phase 2 plan but does not start Docker, PX4, MavlinkAnywhere, MAVLink2REST, or
 PixEagle, and it does not write an artifact directory.
 

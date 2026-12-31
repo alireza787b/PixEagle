@@ -190,7 +190,7 @@ def test_bootstrap_accepts_supported_python_launcher_without_exiting_shell():
     assert '[pscustomobject]@{ Command = "python.exe"; Prefix = @() }' in bootstrap
     assert "sys.version_info[:2] in {(3, 11), (3, 12)}" in bootstrap
     assert "supported_arch" in bootstrap
-    assert 'struct.calcsize("P") * 8 == 64' in bootstrap
+    assert "struct.calcsize('P') * 8 == 64" in bootstrap
     assert "struct.calcsize('P')*8 == 64" in batch_bootstrap
     assert "python --version" not in bootstrap
     assert "legacyInitScript" not in bootstrap
@@ -207,20 +207,47 @@ def test_bootstrap_accepts_supported_python_launcher_without_exiting_shell():
 
 def test_setup_wraps_npm_cmd_with_the_windows_command_processor():
     module = _load_setup_module()
-    source = SETUP_PATH.read_text(encoding="utf-8")
-
-    command = module._npm_command("npm", "ci")
+    npm = r"C:\Program Files\nodejs\npm.cmd"
+    command = module._npm_command(npm, "ci")
     if os.name == "nt":
-        assert command[1:4] == ["/d", "/s", "/c"]
-        assert "npm" in command[4]
-        assert "ci" in command[4]
+        assert command[1:] == ["/d", "/s", "/c", "call", npm, "ci"]
+        with pytest.raises(module.SetupError, match="unsupported command"):
+            module._npm_command(r"C:\unsafe&path\npm.cmd", "ci")
     else:
-        assert command == ["npm", "ci"]
-    assert 'os.environ.get("COMSPEC")' in source
-    assert "subprocess.list2cmdline" in source
-    assert '"/d"' in source
-    assert '"/s"' in source
-    assert '"/c"' in source
+        assert command == [npm, "ci"]
+
+
+@pytest.mark.skipif(os.name != "nt", reason="cmd.exe argument handling")
+def test_setup_runs_npm_from_directory_with_spaces(tmp_path):
+    module = _load_setup_module()
+    npm = tmp_path / "Program Files" / "nodejs" / "npm.cmd"
+    npm.parent.mkdir(parents=True)
+    npm.write_text("@echo %1 %2\n@exit /b 17\n", encoding="ascii")
+    result = module._run(
+        module._npm_command(str(npm), "run", "build"), capture=True, check=False
+    )
+    assert result.stdout.strip() == "run build"
+    assert result.returncode == 17
+
+
+def test_setup_can_repair_missing_dependencies_only_without_receipt(tmp_path, monkeypatch):
+    module = _load_setup_module()
+    monkeypatch.setattr(module, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(module, "VENV_PYTHON", Path(sys.executable))
+    monkeypatch.setattr(
+        module, "_run",
+        lambda *args, **kwargs: subprocess.CompletedProcess(
+            [], 1, "", "ModuleNotFoundError: psutil"
+        ),
+    )
+    assert module._runtime_active() is False
+    receipt = tmp_path / ".pixeagle_runtime/windows/runtime.json"
+    receipt.parent.mkdir(parents=True)
+    receipt.write_text("{}", encoding="ascii")
+    with pytest.raises(module.SetupError, match="psutil"):
+        module._runtime_active()
+    with pytest.raises(module.SetupError, match="before setup acquired"):
+        module._assert_no_runtime_receipt()
 
 
 def test_setup_consumes_exact_staged_config_baseline(tmp_path, monkeypatch):
@@ -562,3 +589,44 @@ def test_existing_venv_identity_must_be_supported_x64_and_isolated(
     )
     with pytest.raises(module.SetupError, match="not an x64"):
         module._venv_interpreter_identity()
+
+
+@pytest.mark.parametrize("bad_url", [
+    "rtsp://127.0.0.1.other:8554/main",
+    "rtsp://127.0.0.1:8554/main?secret=x",
+    "rtsp://user:pw@127.0.0.1:8554/main",
+    "rtsp://127.0.0.1:65536/main",
+    "rtsp://127.0.0.1:0/main",
+    "rtsp://127.0.0.1:8554/../main",
+    "rtsp://127.0.0.1:8554/main\n",
+    "http://127.0.0.1:8554/main",
+    "rtsp://172.20.16.1:8554/main",
+    None,
+])
+def test_preview_rejects_nonlocal_or_ambiguous_rtsp(bad_url):
+    module = _load_runtime_module()
+    with pytest.raises(module.RuntimeContractError, match="RTSP_URL"):
+        module._preview_video({"VIDEO_SOURCE_TYPE": "RTSP_OPENCV", "RTSP_URL": bad_url})
+
+
+def test_local_rtsp_requires_tcp_and_command_inhibit(monkeypatch):
+    module = _load_runtime_module()
+    video = {
+        "VIDEO_SOURCE_TYPE": "RTSP_OPENCV",
+        "RTSP_URL": "rtsp://127.0.0.1:9554/forward_1",
+        "USE_GSTREAMER": False,
+        "RTSP_PROTOCOL": "tcp",
+    }
+    config = module.yaml.safe_load(module.DEFAULT_CONFIG_FILE.read_text(encoding="utf-8"))
+    config["VideoSource"] = video
+    config["Streaming"].update(API_AUTH_MODE="browser_session", API_SESSION_USER_FILE="users.json")
+    monkeypatch.setattr(module, "_read_yaml_config", lambda: config)
+    monkeypatch.setattr(module, "_read_dashboard_env", lambda: {})
+    monkeypatch.setattr(module, "_validate_browser_session_user_file", lambda _: Path("users.json"))
+    assert module._runtime_settings()["video_path"] is None
+    config["FOLLOWER_CIRCUIT_BREAKER"] = False
+    with pytest.raises(module.RuntimeContractError, match="CIRCUIT_BREAKER"):
+        module._runtime_settings()
+    for change in ({"RTSP_PROTOCOL": "udp"}, {"USE_GSTREAMER": True}):
+        with pytest.raises(module.RuntimeContractError, match="RTSP_PROTOCOL"):
+            module._preview_video({**video, **change})

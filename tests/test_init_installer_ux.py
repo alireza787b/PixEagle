@@ -1027,19 +1027,20 @@ write_login_hint_script {shlex.quote(str(hint))} test
     )
     assert generated.returncode == 0, generated.stdout + generated.stderr
 
-    fake_bin = tmp_path / "fake-bin"
+    fake_bin = tmp_path / "fake bin"
     fake_bin.mkdir()
     fake_systemctl = fake_bin / "systemctl"
     fake_systemctl.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
     fake_systemctl.chmod(0o700)
     command = (
         f"env HOME={shlex.quote(str(home))} SSH_CONNECTION='client 1 host 22' "
-        f"PATH={shlex.quote(str(fake_bin))}:$PATH "
+        f'PATH={shlex.quote(str(fake_bin))}:"$PATH" '
         "bash --noprofile --norc -ic "
         + shlex.quote(f"source {shlex.quote(str(hint))}")
     )
     result = subprocess.run(
         ["script", "-qfec", command, "/dev/null"],
+        env={**os.environ, "PATH": f"{tmp_path / 'Program Files'}:{os.environ['PATH']}"},
         cwd=PROJECT_ROOT,
         capture_output=True,
         text=True,

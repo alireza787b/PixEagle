@@ -927,6 +927,20 @@ class TestFrameStateManagement:
 class TestConnectionHealth:
     """Tests for connection health monitoring."""
 
+    def test_long_publisher_outage_keeps_retrying_at_capped_delay(self, mock_parameters):
+        with patch.object(VideoHandler, "init_video_source", return_value=33):
+            handler = VideoHandler()
+        handler._recovery_attempts = 1024
+        handler._recovery_backoff_base = 1.0
+        handler._recovery_backoff_max = 10.0
+        with patch.object(handler, "_should_use_async_capture", return_value=False), \
+                patch.object(handler, "reconnect", return_value=False) as retry:
+            before = time.time()
+            handler._attempt_recovery()
+            assert before + 10 <= handler._next_recovery_time <= time.time() + 10
+            retry.assert_called_once()
+            assert not handler._is_recovering
+
     def test_get_connection_health_returns_dict(self):
         """get_connection_health should return dict with status info."""
         handler = VideoHandlerMock()
@@ -1143,6 +1157,83 @@ class TestUSBFallbackAndDiagnostics:
         with patch.object(handler, '_is_gstreamer_usable', return_value=False):
             with pytest.raises(RuntimeError, match="OpenCV provider built with GStreamer"):
                 handler._create_csi_capture(True)
+
+    def test_latest_rtsp_reader_skips_backlog_and_owns_close(self, mock_parameters):
+        mock_parameters.VIDEO_SOURCE_TYPE = "RTSP_OPENCV"
+        mock_parameters.RTSP_LATEST_FRAME = False
+        handler = VideoHandler(initialize_source=False)
+        assert not handler._should_use_async_capture()
+        mock_parameters.RTSP_LATEST_FRAME = True
+        assert handler._should_use_async_capture()
+        cap = MagicMock()
+        done = threading.Event()
+        resume = threading.Event()
+        frames = iter(np.full((4, 6, 3), n, np.uint8) for n in range(50))
+
+        def read():
+            frame = next(frames, None)
+            if frame is not None:
+                return True, frame
+            done.set()
+            resume.wait(3)
+            return False, None
+
+        cap.read.side_effect = read
+        with patch.object(handler, "_open_capture", return_value=cap) as opened:
+            handler.init_video_source()
+            try:
+                assert done.wait(2)
+                assert opened.call_args.args[1] == cv2.CAP_FFMPEG
+                assert (handler.get_frame() == 49).all()
+                assert handler.get_frame_status()["async_skipped_frames"] == 49
+                handler.get_frame()
+                assert not handler.is_current_frame_usable_for_following()
+                reader = handler._async_capture_thread
+                handler.release()
+                cap.release.assert_not_called()
+            finally:
+                resume.set()
+            reader.join(2)
+            cap.release.assert_called_once()
+
+    def test_async_reconnect_does_not_claim_success_before_open(self, mock_parameters):
+        mock_parameters.VIDEO_SOURCE_TYPE = "RTSP_OPENCV"
+        mock_parameters.RTSP_LATEST_FRAME = True
+        handler = VideoHandler(initialize_source=False)
+        with patch.object(handler, "initialize_source", return_value=True), \
+                patch("classes.video_handler.logger.info") as log:
+            assert handler.reconnect()
+            log.assert_any_call("Video reader restarted, waiting for a fresh frame")
+            assert not handler.is_available()
+
+    def test_latest_rtsp_fast_read_reopens_after_reader_exits(self, mock_parameters):
+        mock_parameters.VIDEO_SOURCE_TYPE = "RTSP_OPENCV"
+        mock_parameters.RTSP_LATEST_FRAME = True
+        handler = VideoHandler(initialize_source=False)
+        handler._async_capture_generation = 1
+        with patch.object(handler, "reconnect") as reconnect:
+            assert handler.get_frame_fast() is None
+            handler.get_frame_fast()
+            reconnect.assert_called_once()
+            assert not handler.is_current_frame_usable_for_following()
+
+    def test_latest_rtsp_never_promotes_a_stale_or_disconnected_frame(self, mock_parameters):
+        mock_parameters.VIDEO_SOURCE_TYPE = "RTSP_OPENCV"
+        mock_parameters.RTSP_LATEST_FRAME = True
+        handler = VideoHandler(initialize_source=False)
+        handler._connection_timeout = 1.0
+        handler._async_latest_frame = create_test_frame(640, 480)
+        handler._async_latest_frame_sequence = 1
+        handler._async_latest_frame_time = time.time()
+        handler._async_latest_capture_monotonic = time.monotonic() - 3
+        handler.cap = MagicMock()
+        handler.get_frame()
+        assert not handler.is_current_frame_usable_for_following()
+        assert handler.get_frame_status()["reason"] == "rtsp_async_frame_stale"
+        handler._async_latest_capture_monotonic = time.monotonic()
+        handler.cap = None
+        handler.get_frame()
+        assert not handler.is_current_frame_usable_for_following()
 
     def test_udp_gstreamer_initialization_starts_async_reader_without_blocking_open(self, mock_parameters):
         with patch.object(VideoHandler, 'init_video_source', return_value=33):
