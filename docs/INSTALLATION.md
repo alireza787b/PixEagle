@@ -690,8 +690,8 @@ clean-checkout walkthrough from a clean worktree:
 The harness clones PixEagle to a temporary checkout, verifies required public
 setup docs/files, runs documented setup profile dry-runs, previews the binary
 download plan without downloading, checks the stopped-runtime updater preflight,
-and runs the schema plus minimum backend/API tests. It writes an evidence manifest
-under `docs/KNOWN_ISSUES.md`.
+and runs the schema plus minimum backend/API tests. The last line shows the path
+to the run’s `manifest.json`. Use `--artifact-root` to choose where to save it.
 
 Optional heavier dashboard evidence can be added with:
 
