@@ -2,23 +2,29 @@
 
 ## Start here
 
-| First task | Guide |
-| --- | --- |
-| Track an object in a sample video | [Windows 11](WINDOWS_SETUP.md) or [Linux](../README.md#linux) |
-| See a live simulator camera | [X-Plane 12 on Windows](WINDOWS_SITL_XPLANE.md) |
-| Add simulated aircraft data | [PX4 and QGroundControl](XPLANE_PX4.md) |
+1. Install PixEagle on [Linux](LINUX_SETUP.md), [Mac with Ubuntu](LINUX_SETUP.md#on-a-mac) or [Windows 11](WINDOWS_SETUP.md).
+2. [Track your first object in the sample video](FIRST_TRACK.md).
 
-[Windows help](WINDOWS_MAINTENANCE.md) · [X-Plane troubleshooting](XPLANE_REFERENCE.md) · [Main README](../README.md) · [Changelog](../CHANGELOG.md)
+[Windows setup help](WINDOWS_MAINTENANCE.md) · [Main README](../README.md) · [Changelog](../CHANGELOG.md)
+
+## Simulation
+
+This optional lab adds a simulator camera and telemetry. You can try the camera on its own.
+
+1. [See the X-Plane 12 camera in PixEagle](WINDOWS_SITL_XPLANE.md).
+2. [Add PX4 and QGroundControl using Ubuntu on Windows](XPLANE_PX4.md).
+
+[Versions and troubleshooting](XPLANE_REFERENCE.md) · [Software-in-the-loop (SITL) validation](drone-interface/04-infrastructure/sitl-setup.md)
 
 ## Reference by topic
 
-[Video and cameras](video/README.md) · [Flight simulator validation](drone-interface/04-infrastructure/sitl-setup.md) · [PX4 interface](drone-interface/README.md) · [Trackers](#tracker-system) · [Followers](#follower-system) · [Developer documentation](#developer-documentation)
+[Video and cameras](video/README.md) · [Simulation](#simulation) · [PX4 interface](drone-interface/README.md) · [Trackers](#tracker-system) · [Followers](#follower-system) · [Developer documentation](#developer-documentation)
 
 ## Setup and deployment
 
 | Guide | Description |
 |-------|-------------|
-| [Installation Guide](INSTALLATION.md) | Detailed installation instructions |
+| [Installation Guide](INSTALLATION.md) | Advanced Linux options, updates and repairs |
 | [Local Follower Test](drone-interface/06-development/follower-command-preview.md) | Included-video tracker/follower test with no PX4/MAVSDK publication |
 | [Detection Model Catalog](MODEL_CATALOG.md) | Supported baselines and reviewed aerial, maritime, aircraft, and small-object candidates |
 | [Model Setup](MODEL_SETUP.md) | Trusted local detect/OBB model setup and readiness proof |
@@ -45,7 +51,7 @@
 | [OpenCV GStreamer](OPENCV_GSTREAMER.md) | Building OpenCV with GStreamer support |
 | [QGC Network JPEG Receiver Test](video/04-streaming/qgc-windows-receiver-test.md) | Receiver bench, Windows client media prerequisites and evidence boundaries |
 | [Gimbal Simulator](gimbal_simulator.md) | Testing gimbal functionality |
-| [Ubuntu Simulator Training](followers/05-development/ubuntu-training-platform.md) | Beginner menu, headless profiles and exact qualification scope |
+| [Ubuntu Simulator Training](followers/05-development/ubuntu-training-platform.md) | Gazebo training and [custom QGroundControl preview](assets/training/pixeagle-qgc-gazebo-sitl.png) in simulation |
 | [Companion Runtime Contract](architecture/companion-runtime-contract.md) | Sidecar ownership, auth, profile, secret, version, and evidence boundaries |
 | [API Exposure Boundary](apis/api-exposure-boundary.md) | Backend bind, CORS, route exposure, and production remote evidence boundary |
 | [API Security Policy](apis/api-security-policy.md) | Default-deny route classification, scopes, CSRF, audit treatment, and enforcement roadmap |

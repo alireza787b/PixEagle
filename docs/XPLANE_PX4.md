@@ -23,7 +23,7 @@ Stop the Windows PixEagle app if it is running. Leave it stopped for this lab.
 
 1. In **Ubuntu**, follow the [PX4 Windows setup guide](https://docs.px4.io/main/en/dev_setup/dev_env_windows_wsl)
    through running `ubuntu.sh` and restarting WSL. Skip the editor, simulator and flight examples. If you already build PX4 here, skip this step.
-2. [Install PixEagle in Ubuntu](../README.md#linux). Try the sample clip, then run `cd ~/PixEagle && make stop`. Keep this dashboard login for the lab.
+2. [Install PixEagle in Ubuntu](LINUX_SETUP.md). Try the sample clip in your Windows browser, then [stop PixEagle](LINUX_SETUP.md#stop-pixeagle). Keep this dashboard login for the lab.
 
 Use a **new Ubuntu terminal**. Use these folder names for the remaining steps.
 

@@ -2,9 +2,11 @@
 
 ## Quick Installation
 
-Start with the [first run and everyday commands](../README.md#quick-start).
-The rest of this page covers advanced Linux options. For PowerShell, use
-[Windows Core](WINDOWS_SETUP.md).
+For the sample video, use the [Linux and Mac walkthrough](LINUX_SETUP.md) or
+the [Windows 11 walkthrough](WINDOWS_SETUP.md). This page covers advanced setup.
+
+If Ubuntu cannot find `curl`, run `sudo apt update && sudo apt install curl`.
+The guided installer offers to add Git and Python.
 
 ### Ubuntu on Windows
 
@@ -16,18 +18,12 @@ The rest of this page covers advanced Linux options. For PowerShell, use
    [Compare the two terminals](assets/training/windows-ubuntu-terminals.png).
 
 **For the ALIA lab**, [continue with the PX4 tools](XPLANE_PX4.md#install-the-telemetry-tools).
-For the sample video, follow [Linux setup](../README.md#linux) and open the dashboard in your Windows browser.
+For the sample video, follow [Linux setup](LINUX_SETUP.md) and open the dashboard in your Windows browser.
 
-### Beginner Lab/Development One-Liner
-
-The [guided installer](../README.md#linux) prints its source revision and uses
-the terminal for choices and `sudo`. If `curl` is missing on Ubuntu, run
-`sudo apt update && sudo apt install curl` first. The installer offers to add
-Git and Python. Pick Core for classic tracking or Full AI for PyTorch and
-Ultralytics. Only the optional final browser step starts the lab.
+### Existing Linux checkout
 
 Already cloned the intended revision? Run `make init` at its root.
-For a manual local demo use the [start command](../README.md#linux). Skip the
+For a manual local demo use the [start command](LINUX_SETUP.md#start-again). Skip the
 demo on an enrolled MDS companion and choose the
 [camera profile](setup/setup-profiles.md#camera-only-operation) instead.
 
