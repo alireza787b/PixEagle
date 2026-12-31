@@ -33,12 +33,28 @@ default checkout. Substitute your folder, port and copied link.
 
 ## Prepare once
 
-1. **Ubuntu** — follow the [Linux first run](../README.md#linux). Use a
-   checkout with `scripts/sitl/xplane_video.py` and `RTSP_LATEST_FRAME`
-   ([preview changes](https://github.com/alireza787b/PixEagle/pull/39)).
-   Release 7.7.0 lacks these helpers. In an existing checkout run `make init`,
-   select Core and run `make quick-browser-demo LAN_HOST=127.0.0.1`.
-   Check the clip and run `make stop`. Keep the standard aircraft role.
+1. **Ubuntu** — use a separate lab with the standard aircraft role.
+   Follow the [Linux first run](../README.md#linux) if it includes
+   `scripts/sitl/xplane_video.py` and `RTSP_LATEST_FRAME`. Release 7.7.0
+   lacks these helpers. While [the preview](https://github.com/alireza787b/PixEagle/pull/39)
+   is under review, use these commands for a fresh lab instead. Choose an
+   empty destination. In later tabs use your actual folder in place of
+   `~/PixEagle`.
+
+   ```bash
+   cd ~
+   export PIXEAGLE_HOME="$HOME/PixEagle"
+   export PIXEAGLE_BRANCH=feat/windows-xplane-sitl-integration
+   curl -fsSL https://raw.githubusercontent.com/alireza787b/PixEagle/main/install.sh | bash
+   cd "$PIXEAGLE_HOME"
+   git rev-parse HEAD
+   grep RTSP_LATEST_FRAME configs/config_default.yaml
+   ```
+
+   Choose Core, local access and a private login. Verify the bundled clip.
+   In an existing preview checkout use `make init`, then
+   `make quick-browser-demo LAN_HOST=127.0.0.1` for the clip. When you
+   can sign in and see motion, run `make stop` in the same folder.
 2. **Simulator host** — for telemetry install [QGC](https://qgroundcontrol.com/).
    For the WSL relay install Python 3.11 or 3.12 with the Windows launcher.
    Close X-Plane. Back up the plugin folders and Stream preferences outside
@@ -133,8 +149,9 @@ make status
 ```
 
 **Browser** — open [the dashboard](http://127.0.0.1:3040) and sign in.
-The profile defaults to **WebSocket**. If the picture stays blank, select
-it under **Protocol**. Switch camera views, return to **ALIA FPV** and
+The profile defaults to **WebSocket**. The selector can still say **Auto**.
+Look for **Video: WebSocket** on the picture. If the picture stays blank,
+select **WebSocket** under **Protocol**. Switch camera views, return to **ALIA FPV** and
 confirm the dashboard follows both changes. With CSRT selected,
 draw a box around a ground vehicle. Look for **Tracking active**, then
 stop tracking. Leave Following off.
@@ -143,11 +160,54 @@ stop tracking. Leave Following off.
 
 First verify video, then stop PixEagle. Keep the publisher and relay open.
 
-**Once in Ubuntu**, prepare the [PX4 build tools](https://docs.px4.io/main/en/dev_setup/dev_env.html),
-install `mavlink-routerd` (see [MavlinkAnywhere](https://github.com/alireza787b/mavlink-anywhere))
-and run `make download-binaries` in PixEagle. Use the
-[local-router launcher](https://github.com/alireza787b/px4xplane/pull/30)
-in Ubuntu. The stock 4.5.1 launcher lacks `--local-router`. Keep the plugin on the simulator host.
+**Once in Ubuntu** — prepare the [PX4 build tools](https://docs.px4.io/main/en/dev_setup/dev_env.html).
+Run `make download-binaries` in the stopped PixEagle checkout. Keep
+the PX4-XPlane plugin on the simulator host. Its stock 4.5.1 launcher
+lacks `--local-router`. For the [preview launcher](https://github.com/alireza787b/px4xplane/pull/30),
+use a new folder in Ubuntu.
+
+```bash
+cd ~
+git clone --branch feat/local-router-sitl --single-branch https://github.com/alireza787b/px4xplane.git px4xplane-review
+cd ~/px4xplane-review
+git rev-parse HEAD
+bash setup/setup_px4_sitl.sh --help | grep -- --local-router
+```
+
+Check that the last command prints the option. Run `command -v mavlink-routerd`.
+If it prints a path you can use the installed router. Leave other routes
+stopped. If you have no router, the steps below build a local copy.
+
+<details>
+<summary>Build mavlink-routerd without installing a background service</summary>
+
+Use a new folder. The build needs Git, a C++ compiler, Meson, Ninja
+and pkg-config. On Ubuntu, install any missing tools first.
+
+```bash
+sudo apt update
+sudo apt install git build-essential meson ninja-build pkg-config
+cd ~
+git clone https://github.com/mavlink-router/mavlink-router.git pixeagle-lab-router
+cd ~/pixeagle-lab-router
+git checkout --detach 5e38c7a32391a1ba75cde05c61825257ad617411
+git submodule update --init --recursive
+meson setup build . -Dsystemdsystemunitdir="$PWD/unused"
+meson compile -C build
+```
+
+In **Ubuntu tab 1**, run these two commands before each session.
+The change to PATH lasts until you close that terminal.
+
+```bash
+export PATH="$HOME/pixeagle-lab-router/build/src:$PATH"
+command -v mavlink-routerd
+```
+
+Look for the executable under `pixeagle-lab-router/build/src`.
+This lab uses a temporary configuration and needs no system service.
+
+</details>
 
 **Ubuntu tab 1** — start the local router, telemetry API and read-only viewer
 together. Wait for `Local route listening`. Use `--check` instead for a
@@ -162,12 +222,26 @@ The router alone receives UDP 14550. It feeds MAVLink2REST on 14569
 (local HTTP 8088) and the monitor on 12550. Keep the MAVSDK receiver on
 14540 off. REST accepts commands locally, so use only a trusted, isolated host.
 
-**Ubuntu tab 2** — from the reviewed px4xplane source folder, allow initial
-setup and build. Use a separate PX4 checkout and keep saved parameters.
+**Ubuntu tab 2** — use a new lab folder on the first run. The launcher
+normally remembers a PX4 checkout and can update it on the next launch.
+This command keeps a separate launcher home, build and parameter store.
+Allow time for the first download and build. Skip the optional global
+shortcut. Use the same lab folder on subsequent runs.
 
 ```bash
-bash setup/setup_px4_sitl.sh --maintained --airframe xplane_alia250 --local-router --keep-params
+cd ~/px4xplane-review
+lab="$HOME/pixeagle-alia-lab"
+mkdir -p "$lab/home" "$lab/state"
+env -u PX4XPLANE_PX4_PATH -u PX4XPLANE_CHECKOUT_NAME \
+  HOME="$lab/home" XDG_STATE_HOME="$lab/state" \
+  bash setup/setup_px4_sitl.sh --maintained --airframe xplane_alia250 \
+  --local-router --keep-params "$lab"
 ```
+
+Look for the lab's `PX4-Autopilot` folder, ID `5020` and local router
+target `127.0.0.1:14550`. Record the printed PX4 revision. To reuse that
+checkout without syncing it, add `--no-sync` before `--keep-params` on
+later runs.
 
 In WSL, confirm the detected Windows host each session. On one Linux host use loopback. The maintained source is
 `PX4-Autopilot-Me` on `px4xplane-airframes`. When PX4 waits for the simulator,
@@ -205,6 +279,7 @@ identity or isolation changes, end the session immediately.
 | Symptom | Check |
 | --- | --- |
 | Video falls behind | Keep **Light** and **WebSocket**. Stop PixEagle, reapply the current profile, restart and switch camera views twice. Check again after 15 minutes. |
+| Video stalled or no video frames | Stop tracking. The player can retain an old picture. Restart the publisher on the same link. Wait for the warning to clear and confirm a camera change. A source that keeps sending identical images can evade this check. |
 | Picture freezes over Remote Desktop | Stop tracking. Keep the same Windows session unlocked and visible. Restart **Simulator** streaming. Even a connected session can be locked. Verify a camera change before continuing. |
 | VLC works, dashboard blank | Check the copied path, relay port, `py.exe -3 --version` in Ubuntu and WebSocket playback. Restart PixEagle after the publisher. |
 | Port 8554 busy | Stop the WSL relay, start Simulator on Windows, then restart the relay. |
