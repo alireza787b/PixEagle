@@ -73,7 +73,8 @@ for services, Raspberry Pi, Full AI and production guidance.
 
 ### Windows 11
 
-Use the [experimental Core preview](docs/WINDOWS_SETUP.md#install-the-preview) for video.
+Linux is the maintained deployment platform. On Windows, use the
+[Experimental Core local preview](docs/WINDOWS_SETUP.md#install-the-preview) for video.
 For [PX4 simulation](docs/XPLANE_PX4.md), run PixEagle in Ubuntu instead.
 Keep only one dashboard running at a time.
 
