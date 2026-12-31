@@ -1978,10 +1978,13 @@ class VideoHandler:
 
         self._is_recovering = True
         self._recovery_attempts += 1
-        backoff_seconds = min(
-            self._recovery_backoff_max,
-            self._recovery_backoff_base * (2 ** max(0, self._recovery_attempts - 1))
-        )
+        # A publisher can be offline for hours. Avoid allocating an unbounded
+        # power of two or overflowing before the retry delay can be capped.
+        try:
+            delay = math.ldexp(self._recovery_backoff_base, self._recovery_attempts - 1)
+        except OverflowError:
+            delay = self._recovery_backoff_max
+        backoff_seconds = min(self._recovery_backoff_max, delay)
         self._next_recovery_time = time.time() + backoff_seconds
 
         if self._recovery_attempts <= self._max_recovery_attempts:

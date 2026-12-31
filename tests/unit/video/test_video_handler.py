@@ -927,6 +927,20 @@ class TestFrameStateManagement:
 class TestConnectionHealth:
     """Tests for connection health monitoring."""
 
+    def test_long_publisher_outage_keeps_retrying_at_capped_delay(self, mock_parameters):
+        with patch.object(VideoHandler, "init_video_source", return_value=33):
+            handler = VideoHandler()
+        handler._recovery_attempts = 1024
+        handler._recovery_backoff_base = 1.0
+        handler._recovery_backoff_max = 10.0
+        with patch.object(handler, "_should_use_async_capture", return_value=False), \
+                patch.object(handler, "reconnect", return_value=False) as retry:
+            before = time.time()
+            handler._attempt_recovery()
+            assert before + 10 <= handler._next_recovery_time <= time.time() + 10
+            retry.assert_called_once()
+            assert not handler._is_recovering
+
     def test_get_connection_health_returns_dict(self):
         """get_connection_health should return dict with status info."""
         handler = VideoHandlerMock()
