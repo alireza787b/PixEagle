@@ -1,13 +1,12 @@
-# PixEagle · Visual tracking for PX4
+# PixEagle · Computer vision and object tracking for PX4 drones
 
-Draw a box around a moving object and watch PixEagle track it in your browser.
-Use a video file, a live camera or a simulator.
+Draw a box around a moving object and track it in your browser. Use a video file, a USB camera or an RTSP stream.
 
 ## Quick start
 
-Try the sample video first. You only need your computer.
+Try the included video first. No drone or camera needed.
 
-**Core** tracks what you select. **Full AI** also detects objects with a [model you supply](docs/MODEL_SETUP.md).
+**Core** tracks with OpenCV. **Full AI** adds object detection with a [YOLO model you supply](docs/MODEL_SETUP.md).
 
 ### Linux or macOS with Ubuntu
 
@@ -38,7 +37,7 @@ Wait for **Core Setup Complete**. [Windows walkthrough and startup →](docs/WIN
       <br>Draw a box to start tracking.
     </td>
     <td align="center" valign="top" width="33%">
-      <a href="docs/trackers/README.md#available-trackers"><img src="docs/assets/training/first-dashboard.png" width="220" alt="Classic tracking controls on the sample clip"><br><strong>Classic vs. AI</strong></a>
+      <a href="docs/trackers/README.md#available-trackers"><img src="docs/assets/training/first-dashboard.png" width="220" alt="OpenCV CSRT tracker selected in the PixEagle dashboard"><br><strong>Classic vs. AI</strong></a>
       <br>Track one object or detect many.
     </td>
     <td align="center" valign="top" width="33%">
@@ -48,11 +47,11 @@ Wait for **Core Setup Complete**. [Windows walkthrough and startup →](docs/WIN
   </tr>
   <tr>
     <td align="center" valign="top" width="33%">
-      <a href="docs/README.md#simulation"><img src="docs/assets/training/alia-fpv-tracking.png" width="220" alt="Tracking a parked vehicle in the ALIA camera view"><br><strong>X-Plane 12</strong></a>
-      <br>Try the ALIA FPV camera.
+      <a href="docs/README.md#simulation"><img src="docs/assets/training/alia-fpv-tracking.png" width="220" alt="PixEagle tracking a parked vehicle in the ALIA 250 camera feed from X-Plane 12"><br><strong>X-Plane 12</strong></a>
+      <br>Stream the ALIA FPV view.
     </td>
     <td align="center" valign="top" width="33%">
-      <a href="docs/followers/05-development/ubuntu-training-platform.md"><img src="docs/assets/training/gazebo-coast.png" width="220" alt="A coastal training scene in Gazebo"><br><strong>Gazebo</strong></a>
+      <a href="docs/followers/05-development/ubuntu-training-platform.md"><img src="docs/assets/training/gazebo-coast.png" width="220" alt="Coastal training scene in Gazebo for PX4 software-in-the-loop simulation"><br><strong>Gazebo</strong></a>
       <br>Test PX4 in simulation.
     </td>
     <td align="center" valign="top" width="33%">
@@ -64,13 +63,13 @@ Wait for **Core Setup Complete**. [Windows walkthrough and startup →](docs/WIN
 
 **Extend PixEagle** with your own [trackers](docs/trackers/05-development/creating-trackers.md), [detection models](docs/MODEL_SETUP.md#register-an-existing-model) and [followers](docs/followers/05-development/creating-followers.md).
 
-## Watch PixEagle
+## PixEagle on YouTube
 
-<a href="https://www.youtube.com/watch?v=vJn27WEXQJw"><img align="left" width="150" src="https://img.youtube.com/vi/vJn27WEXQJw/mqdefault.jpg" alt="Play the PixEagle 2.0 tracking demo"></a>
+<a href="https://www.youtube.com/watch?v=nMThQLC7nBg&amp;list=PLVZvZdBQdm_4oain9--ClKioiZrq64-Ky"><img align="left" width="150" src="https://img.youtube.com/vi/nMThQLC7nBg/mqdefault.jpg" alt="Play the first PixEagle demo and continue through the YouTube playlist"></a>
 
-**Coming soon** · A new PixEagle 7 walkthrough, from the sample video to X-Plane.
+[**Watch from day one**](https://www.youtube.com/watch?v=nMThQLC7nBg&list=PLVZvZdBQdm_4oain9--ClKioiZrq64-Ky) · [Full PixEagle playlist](https://www.youtube.com/playlist?list=PLVZvZdBQdm_4oain9--ClKioiZrq64-Ky) · [PixEagle 2.0 demo](https://www.youtube.com/watch?v=vJn27WEXQJw&list=PLVZvZdBQdm_4oain9--ClKioiZrq64-Ky)
 
-[Watch the PixEagle 2.0 demo](https://www.youtube.com/watch?v=vJn27WEXQJw) · [Full playlist](https://www.youtube.com/playlist?list=PLVZvZdBQdm_4oain9--ClKioiZrq64-Ky)
+**Coming soon** · PixEagle 7 tutorials on setup, object tracking and X-Plane with PX4.
 
 <br clear="left">
 
@@ -81,6 +80,10 @@ Wait for **Core Setup Complete**. [Windows walkthrough and startup →](docs/WIN
 
 Linux is the maintained deployment platform. Windows offers an
 [Experimental Core local preview](docs/WINDOWS_SETUP.md) for video.
+
+On a drone, PixEagle runs on a [companion computer](docs/drone-interface/04-infrastructure/companion-computer.md).
+It communicates with a flight controller such as a Pixhawk running PX4.
+Explore [MAVLink telemetry and MAVSDK](docs/drone-interface/README.md), [target following](docs/followers/README.md) and [GStreamer video](docs/video/03-gstreamer/README.md).
 
 [Installation Guide](docs/INSTALLATION.md) · [Setup profiles](docs/setup/setup-profiles.md) · [Remote access](docs/setup/production-remote-reverse-proxy.md) · [Binary Download Policy](docs/setup/binary-download-policy.md) · [Developer guides](docs/README.md#developer-documentation)
 

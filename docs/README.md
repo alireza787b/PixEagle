@@ -9,7 +9,7 @@
 
 ## Simulation
 
-- **X-Plane 12** · [See the ALIA camera in PixEagle](WINDOWS_SITL_XPLANE.md), then optionally [add PX4 and QGroundControl](XPLANE_PX4.md). [Versions and troubleshooting](XPLANE_REFERENCE.md)
+- **X-Plane 12** · [Send the ALIA camera to PixEagle with X-Plane Stream](WINDOWS_SITL_XPLANE.md), then [add PX4 telemetry with PX4-XPlane and QGroundControl](XPLANE_PX4.md). [Versions and troubleshooting](XPLANE_REFERENCE.md)
 - **Gazebo** · [Run the Ubuntu training session](followers/05-development/ubuntu-training-platform.md) or [connect the simulated camera](video/02-input-sources/gazebo-camera.md).
 
 [Software-in-the-loop (SITL) validation](drone-interface/04-infrastructure/sitl-setup.md)
@@ -124,4 +124,4 @@ Key configuration files:
 
 - **Issues**: [GitHub Issues](https://github.com/alireza787b/PixEagle/issues)
 - **Discussions**: [GitHub Discussions](https://github.com/alireza787b/PixEagle/discussions)
-- **Videos**: [YouTube Playlist](https://www.youtube.com/playlist?list=PLVZvZdBQdm_4oain9--ClKioiZrq64-Ky)
+- [PixEagle on YouTube](../README.md#pixeagle-on-youtube) · Watch from day one or browse the full playlist.
