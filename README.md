@@ -47,7 +47,7 @@ The preview shows simulated flight, not a released hardware integration.
 | --- | --- |
 | Try tracking on Linux or prepare for PX4 simulation | [Linux or Ubuntu on Windows](#linux) |
 | Try video tracking in Windows PowerShell | [Windows 11 Core preview](docs/WINDOWS_SETUP.md) |
-| Run a simulator | [PX4 software-in-the-loop (SITL)](docs/drone-interface/04-infrastructure/sitl-setup.md) or [Windows X-Plane 12 lab](docs/WINDOWS_SITL_XPLANE.md) |
+| Run a simulator | [PX4 software-in-the-loop (SITL)](docs/drone-interface/04-infrastructure/sitl-setup.md) or [X-Plane 12 and ALIA lab](docs/WINDOWS_SITL_XPLANE.md) |
 
 ### Linux
 
@@ -66,6 +66,13 @@ Use a Debian-family Linux terminal (x86_64 or ARM64). On Windows, open
 3. Open the printed address, usually [127.0.0.1:3040](http://127.0.0.1:3040).
    Sign in and draw a box around a moving object. The first run uses a looping
    video with flight commands blocked. No aircraft is needed.
+
+<details>
+<summary>Show the installer choices for Core and local access</summary>
+
+![Ubuntu setup excerpts with Core and lowercase L for local access highlighted](docs/assets/training/bootstrap.png)
+
+</details>
 
 <details>
 <summary>Show the first dashboard and where to select WebSocket and CSRT</summary>

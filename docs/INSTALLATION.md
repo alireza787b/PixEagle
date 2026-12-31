@@ -149,9 +149,11 @@ build. Use Gazebo when you need its visual world or sensor simulation.
 | Operator host | First simulation setup |
 | --- | --- |
 | Debian-family Linux desktop | Install PixEagle and run the simulator on the same host. |
-| Windows | Run PixEagle and PX4 in one Ubuntu WSL 2 distribution. Keep [X-Plane](WINDOWS_SITL_XPLANE.md) and the browser on Windows. |
+| Windows | Run PixEagle and PX4 in one Ubuntu WSL 2 distribution. Keep X-Plane and the browser on Windows. |
 | macOS | Run PixEagle and the simulator in the same Ubuntu VM or remote Linux host. Open that Linux dashboard from the Mac browser. Check the simulator build for the guest architecture. |
 | Linux companion | Use the Linux companion setup for the required services. Use a separate simulation environment for the desktop lab. [Companion and camera profiles](setup/setup-profiles.md#camera-only-operation) |
+
+For the ALIA camera, see the [X-Plane host options and illustrated steps](WINDOWS_SITL_XPLANE.md).
 
 Co-locating the runtime and simulator lets each use the documented Linux
 MAVLink settings. A separate VM or container needs an explicit UDP path from

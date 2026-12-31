@@ -1,15 +1,15 @@
-# Windows X-Plane 12 and PX4 SITL with PixEagle
+# X-Plane 12 and PX4 SITL with PixEagle
 
 **Experimental, passive lab.** Get video working first. Keep the vehicle
 disarmed, Following off and the circuit breaker on. Disconnect hardware
 and radios. Use an isolated computer and network.
 
 ```text
-Windows  ALIA window → X-Plane Stream ── RTSP/TCP ──┐
+Host     ALIA window → X-Plane Stream ── RTSP/TCP ──┐
 Ubuntu   PX4 ↔ X-Plane plugin (TCP 4560)            ↓
          PX4 → router → MAVLink2REST ──────────→ PixEagle
                  └→ read-only monitor                ↓
-Windows             QGroundControl               Browser
+Viewer              QGroundControl               Browser
 ```
 
 ![CSRT tracking an airport tug from the parked ALIA with commands blocked](assets/training/alia-fpv-tracking.png)
@@ -19,23 +19,34 @@ Ubuntu 22.04 on WSL 2 NAT ran PixEagle and PX4. Edge displayed the live
 scene and VTOL telemetry. QGroundControl displayed Hold and the same airport.
 This was a parked test. The status label has since changed.*
 
+## Choose your computer
+
+| Where X-Plane runs | What to use |
+| --- | --- |
+| Windows 11 | [Ubuntu in WSL 2](INSTALLATION.md#ubuntu-on-windows) for PixEagle and PX4. Run QGroundControl (QGC) on Windows. The [native preview](#native-windows-video-only) supports video only. |
+| Linux x86_64 with X11 | Run everything on one Ubuntu desktop. Skip the WSL relay and use loopback. Native Linux bootstrap was checked separately from this simulator. |
+| macOS 13+ | Use the Intel or Apple Silicon Stream package. Allow Screen Recording. Check the camera in VLC. For PixEagle use a [Linux lab](INSTALLATION.md#choose-a-host-for-px4-simulation). A Mac and a Linux guest have separate loopback addresses. The combined VM route is unverified. |
+
+Screenshots show Windows. Follow menu names if your layout differs. Only
+Windows with WSL 2 was tested with the full stack. Examples assume the
+default checkout. Substitute your folder, port and copied link.
+
 ## Prepare once
 
-1. **Windows** — use a graphics-capable PC that runs X-Plane 12 locally.
-   Install [QGroundControl](https://qgroundcontrol.com/) and Python 3.11 or
-   3.12 with the Windows launcher. Keep the desktop visible during capture.
-2. **Ubuntu** — [prepare WSL 2](INSTALLATION.md#ubuntu-on-windows).
-   Follow the [Linux first run](../README.md#linux) using a checkout with
-   `scripts/sitl/xplane_video.py`. Version 7.7.0 lacks these helpers.
-   For an existing source checkout use `make init`, choose Core and run
-   `make quick-browser-demo LAN_HOST=127.0.0.1`. Verify the clip and run
-   `make stop`. Keep the standard aircraft role for telemetry.
-3. **Windows** — close X-Plane. Back up the plugin folders and Stream
-   preferences outside the simulator. Extract the complete Windows
+1. **Ubuntu** — follow the [Linux first run](../README.md#linux). Use a
+   checkout with `scripts/sitl/xplane_video.py` and `RTSP_LATEST_FRAME`
+   ([preview changes](https://github.com/alireza787b/PixEagle/pull/39)).
+   Release 7.7.0 lacks these helpers. In an existing checkout run `make init`,
+   select Core and run `make quick-browser-demo LAN_HOST=127.0.0.1`.
+   Check the clip and run `make stop`. Keep the standard aircraft role.
+2. **Simulator host** — for telemetry install [QGC](https://qgroundcontrol.com/).
+   For the WSL relay install Python 3.11 or 3.12 with the Windows launcher.
+   Close X-Plane. Back up the plugin folders and Stream preferences outside
+   the simulator. Extract the complete packages for your platform from
    [px4xplane](https://github.com/alireza787b/px4xplane/releases/tag/v4.5.1)
    and [X-Plane Stream](https://github.com/alireza787b/xplane-stream/releases/tag/v0.2.0-beta.3)
    folders under `Resources/plugins`. Keep one copy of each there.
-4. In `px4xplane/64/config.ini` find `[Alia250]`. Append this text **once**
+3. In `px4xplane/64/config.ini` find `[Alia250]`. If **ALIA FPV** is missing, append this **once**
    to its existing `cameraViews` line, including the separator.
 
    ```ini
@@ -49,14 +60,33 @@ Lens calibration and in-flight behavior remain unverified.
 ## Start the camera
 
 1. **X-Plane** — start a parked flight with BETA Technologies `ALIA-250.acf`.
-   In **Plugins → PX4 X-Plane → Airframes** select **Alia250**. Under
+   In **Plugins → PX4 X-Plane → Airframes** select **Alia 250** (look for the star). Under
    **Camera Views** select **ALIA FPV**. Check direction and horizon.
    Re-select after manually moving the view or reloading the aircraft.
 2. **Plugins → X-Plane Stream → Open streams** — choose **Network → This
-   computer only**, select **Light** and turn **Simulator** on. Use **Link →
-   Copy** on the **This computer** row. Check that VLC's **Open Network Stream**
-   shows the same moving window. If it fails, stop here.
-3. **Ubuntu, WSL NAT** — run this in another tab. Match the port to your
+   computer only → Apply**. Select **Light**. Click **Off** on the
+   **Simulator** row. Wait for **Streaming** and use **Link → Copy** on the
+   **This computer** row. Close the panel so it stays out of the picture.
+   [Open the copied link in VLC](https://github.com/alireza787b/xplane-stream/blob/main/docs/quick-start.md).
+   Confirm a view change appears there before continuing.
+
+<details>
+<summary>Find the airframe and forward camera</summary>
+
+![The star beside Alia 250 in the Airframes menu](assets/training/airframe.png)
+![Camera Views with the fourth body preset selected](assets/training/camera.png)
+
+</details>
+
+<details>
+<summary>Publish a local stream and copy its link</summary>
+
+![Network, Light quality and the Simulator switch](assets/training/publish.png)
+![This computer row and Copy button](assets/training/link.png)
+
+</details>
+
+3. **WSL NAT only** — run this in another tab. Match the port to your
    link. Leave it open. Skip this if Windows loopback already works from
    Ubuntu, as it can with mirrored networking.
 
@@ -89,7 +119,9 @@ read -r -p 'Paste the local RTSP link and press Enter > ' url
 .venv/bin/python scripts/setup/apply-setup-profile.py --profile xplane_stream --rtsp-url "$url"
 ```
 
-Keep the config backup. If the profile rejects the lab, review the local
+The profile keeps only the newest decoded frame. After upgrading an
+older lab, apply it again once to enable `RTSP_LATEST_FRAME`. Keep the
+config backup. If the profile rejects the lab, review the local
 login setup before continuing. For PX4, prepare the [telemetry tabs](#add-passive-telemetry)
 before starting. The flags below skip both built-in bridges.
 
@@ -113,7 +145,7 @@ First verify video, then stop PixEagle. Keep the publisher and relay open.
 install `mavlink-routerd` (see [MavlinkAnywhere](https://github.com/alireza787b/mavlink-anywhere))
 and run `make download-binaries` in PixEagle. Use the
 [local-router launcher](https://github.com/alireza787b/px4xplane/pull/30)
-in Ubuntu. The stock 4.5.1 launcher lacks `--local-router`. Keep the Windows plugin.
+in Ubuntu. The stock 4.5.1 launcher lacks `--local-router`. Keep the plugin on the simulator host.
 
 **Ubuntu tab 1** — start the local router, telemetry API and read-only viewer
 together. Wait for `Local route listening`. Use `--check` instead for a
@@ -135,13 +167,20 @@ setup and build. Use a separate PX4 checkout and keep saved parameters.
 bash setup/setup_px4_sitl.sh --maintained --airframe xplane_alia250 --local-router --keep-params
 ```
 
-Confirm the detected Windows host each session. The maintained source is
+In WSL, confirm the detected Windows host each session. On one Linux host use loopback. The maintained source is
 `PX4-Autopilot-Me` on `px4xplane-airframes`. When PX4 waits for the simulator,
 choose **Connect to SITL** in the plugin. In the PX4 console check
 `param show SYS_AUTOSTART` for `5020` and `commander status` for disarmed
 state. In `ekf2 status` check that attitude and position are valid.
 
-**Windows QGC** — use a separate profile with UDP and serial auto-connect
+<details>
+<summary>Check the PX4 console before opening QGC</summary>
+
+![Airframe 5020 and disarmed state in the simulator console](assets/training/check.png)
+
+</details>
+
+**QGC on the simulator host** — use a separate profile with UDP and serial auto-connect
 off. In **Application Settings → Comm Links**, create one **TCP** link to
 `127.0.0.1` port `15760`. Connect only this link. The monitor drops return
 traffic. QGC may report **Vehicle Sync** or **Not Ready** because it cannot
@@ -153,7 +192,7 @@ service alone does not establish a fresh vehicle connection.
 
 ## Next session and shutdown
 
-Start the camera and relay, then optional telemetry, then PixEagle. Reuse
+Start the camera and any required relay, then optional telemetry, then PixEagle. Reuse
 the saved URL while it still matches. After a restart check the host again.
 
 To stop, end tracking, run `make stop` in PixEagle, disconnect QGC, enter
@@ -163,10 +202,11 @@ identity or isolation changes, end the session immediately.
 
 | Symptom | Check |
 | --- | --- |
+| Video falls behind | Keep **Light** and **WebSocket**. Stop PixEagle, reapply the current profile, restart and switch camera views twice. Check again after 15 minutes. |
 | Video stops after Remote Desktop disconnects | Reconnect to the same desktop, restore X-Plane and turn **Simulator** back on. Check the URL. PixEagle retries automatically. |
 | VLC works, dashboard blank | Check the copied path, relay port, `py.exe -3 --version` in Ubuntu and WebSocket playback. Restart PixEagle after the publisher. |
 | Port 8554 busy | Stop the WSL relay, start Simulator on Windows, then restart the relay. |
-| PX4 waiting | Confirm Connect to SITL, the Windows host and TCP 4560. Allow time for retries. One WSL run took 30 seconds. |
+| PX4 waiting | Confirm Connect to SITL, the simulator host and TCP 4560. Allow time for retries. One WSL run took 30 seconds. |
 | No telemetry | Check one router on 14550, API on 8088, monitor on 15760 and the QGC TCP link. |
 
 [Repair or update PixEagle](../README.md#linux) while stopped. For rollback,

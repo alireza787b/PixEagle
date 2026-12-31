@@ -22,7 +22,7 @@ nothing. Choose **one** next step.
   before running the container check. Use only one PX4 instance.
 - **3D world** — check `make sitl-gazebo-dry-run`, then follow the
   [Gazebo guide](#opt-in-px4-gazebo-visual-profile).
-- **Windows X-Plane** — use the [manual ALIA lab](../../WINDOWS_SITL_XPLANE.md).
+- **X-Plane 12** — use the [manual ALIA lab](../../WINDOWS_SITL_XPLANE.md).
 
 For validation save the plan, commands, versions, configuration, route map,
 PixEagle status, MAVLink health and PX4 logs together. A working video or

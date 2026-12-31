@@ -16,6 +16,10 @@ qualify a camera, airframe or release.
 
 - `windows-ubuntu-terminals.png` shows example commands and versions from the two test shells.
 - `first-dashboard.png` shows the native Windows bundled clip before selection.
+- `bootstrap.png` renders excerpts from the Ubuntu installer prompts.
+- `airframe.png` and `camera.png` show the Windows PX4 X-Plane menus.
+- `publish.png` and `link.png` show the Windows X-Plane Stream panel.
+- `check.png` shows the PX4 console checks in Ubuntu on WSL 2.
 - `alia-forward-view.png` shows the Windows RTSP image before PX4 connected.
 - `alia-fpv-tracking.png` shows Edge with the WSL dashboard tracking a tug in the parked simulation.
 - `native-rtsp-tracking.png` uses a generated test pattern.
