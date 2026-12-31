@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## Version 7.8.1 (2026-12-31) - A simpler first run
+
+- Start with one installer command for Linux (including Ubuntu on a Mac)
+  or the Windows 11 Core preview. Each platform has a step-by-step guide.
+- Track an object in the sample video with a new illustrated walkthrough.
+  No drone, camera or AI model is required.
+- Explore features through linked screenshots and watch the original PixEagle
+  playlist. The documentation index separates simulation and developer guides
+  from the first run.
+- Retire the obsolete sync guide in favor of the maintained update instructions.
+
 ## Version 7.8.0 (2026-12-31) - Windows preview and X-Plane camera lab
 
 - Fix Windows Python selection, quoting, account permissions and interrupted
